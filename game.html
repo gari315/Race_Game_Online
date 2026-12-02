@@ -5790,6 +5790,31 @@ function tyreTex97(){ /* [v97] タイヤバリアの質感（タイヤ円を2段
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
   return t;
 }
+/* [v99] 他4コースのフェンス実物仕様（出典は research99_fence.md）。形式は FENCE97／FDIST97 と同じ
+   [frac0, frac1, side(0=両側／+1=右／-1=左), 値] で、後勝ち。裏付けのない区間は推定（納品時に明示） */
+var FENCE98=[
+ [], /* 鈴鹿は FENCE97 */
+ [ /* 富士：標準はレール＋6.5m奥の金網（'2'）。T1アウトはタイヤバリア、メイン左は6m級（推定）、ピット側はピットウォール */
+  [0.065,0.240, 0,'2'],[0.290,0.580, 0,'2'],[0.620,0.930, 0,'2'],
+  [0.940,0.060,-1,'6'],[0.940,0.060, 1,'P'],[0.120,0.165,-1,'E']],
+ [ /* モナコ：基本は路端すぐのアームコ＋金網。トンネル内はレールのみ、サン・デボーテとプールは TecPro、ピット側(-1)はピットウォール */
+  [0.000,1.000, 0,'B'],[0.440,0.490, 0,'C'],[0.950,0.012,-1,'P'],[0.014,0.058,-1,'F'],[0.505,0.600, 0,'F']],
+ [ /* スパ：標準はレール＋奥のデブリフェンス（'2'）。オー・ルージュ右は壁＋金網、ラディオン頂上アウトはタイヤ、ピット側はピットウォール */
+  [0.000,1.000, 0,'2'],[0.950,0.030, 1,'P'],[0.108,0.158, 1,'A'],[0.136,0.160,-1,'E']],
+ [ /* モンツァ：標準はレール＋金網。レティフィーロとレスモはタイヤ、ロッジアとパラボリカはハイスピードバリア（TecPro層で近似）、メイン左は6m級（推定） */
+  [0.940,0.060, 1,'P'],[0.940,0.060,-1,'6'],[0.090,0.112,-1,'E'],[0.092,0.110, 1,'E'],[0.300,0.330,-1,'F'],[0.363,0.393,-1,'E'],[0.426,0.441,-1,'E'],[0.817,0.889,-1,'F']]
+];
+var FDIST98=[
+ [],
+ [ /* 富士：T1アウトは広いランオフの先、ヘアピン／パナソニックのアウトも後退 */
+  [0.120,0.165,-1,16.0],[0.405,0.448,-1,12.0],[0.757,0.799,-1,10.0]],
+ [ /* モナコ：全周 路端すぐ（0.9m）。ヌーベル・シケインの壁後退とプールだけ例外 */
+  [0.000,1.000, 0, 0.9],[0.487,0.515, 0, 4.5],[0.505,0.600, 0, 1.2]],
+ [ /* スパ：ラ・ソースとオー・ルージュ〜ラディオンは 2022年改修で大幅後退 */
+  [0.010,0.035,-1,13.0],[0.108,0.136,-1,20.0],[0.136,0.160,-1,15.0],[0.300,0.360,-1,11.0],[0.504,0.560, 1,12.0],[0.809,0.860, 1,13.0],[0.924,0.946, 1,10.0]],
+ [ /* モンツァ */
+  [0.090,0.112,-1,14.0],[0.092,0.110, 1, 1.2],[0.119,0.222,-1,9.0], /* クルヴァ・グランデ外は実物より手前：これより外は地面データの段差があり車が沈むため 9m に制限 */[0.300,0.330,-1,13.0],[0.363,0.393,-1,12.0],[0.426,0.441,-1,12.0],[0.613,0.659, 1,10.0],[0.817,0.889,-1,10.0] /* パラボリカ外も実物より手前（グランデと同じ地面段差の制約） */]
+];
 function fenceCodeAt88(frac,side){ /* [v97] 鈴鹿のみ FENCE97 を後勝ちで先に引き、ヒットしなければ従来の fenceZones88→fenceBase88 */
   var def=COURSES[courseIdx], code=def.fenceBase88||'B';
   if(courseIdx===0){
@@ -5803,6 +5828,10 @@ function fenceCodeAt88(frac,side){ /* [v97] 鈴鹿のみ FENCE97 を後勝ちで
   for(var k=0;k<zs.length;k++){ var z=zs[k]; if(z[2]!==0&&z[2]!==side) continue;
     var inR=z[0]<=z[1]?(frac>=z[0]&&frac<=z[1]):(frac>=z[0]||frac<=z[1]);
     if(inR) code=z[3]; }
+  if(courseIdx!==0){ var t98=FENCE98[courseIdx]||[]; /* [v99] 他コースの実物仕様で上書き（後勝ち） */
+    for(var k98=0;k98<t98.length;k98++){ var z98=t98[k98]; if(z98[2]!==0&&z98[2]!==side) continue;
+      var inR98=z98[0]<=z98[1]?(frac>=z98[0]&&frac<=z98[1]):(frac>=z98[0]||frac<=z98[1]);
+      if(inR98) code=z98[3]; } }
   return code; }
 function fenceOffRaw88(i,sd){ /* [v88] 形態コードから決まる素の設置距離。G（広いランオフ）だけ half+13m、その他は路肩のすぐ外 half+3.0m。ピット側のピット区間はレーン（中心 half+8.5）の外側 half+10.2 へ逃がす（従来どおり）。折り重なり区間は reach で制限 */
   var h=halfAtIdx(i), def=COURSES[courseIdx];
@@ -5813,6 +5842,11 @@ function fenceOffRaw88(i,sd){ /* [v88] 形態コードから決まる素の設�
     for(var k97=0;k97<FDIST97.length;k97++){ var z97=FDIST97[k97]; if(z97[2]!==0&&z97[2]!==sd) continue;
       var inR97=z97[0]<=z97[1]?(f97>=z97[0]&&f97<=z97[1]):(f97>=z97[0]||f97<=z97[1]);
       if(inR97) d=h+z97[3]; } }
+  if(courseIdx!==0){ var f98v=i/SAMPLES, fd98=FDIST98[courseIdx]||[]; /* [v99] 他コースの実測設置距離（後勝ち）。ピット区間ではピット側を狭めない */
+    var pitWin98=(sd===def.pitSide)&&((f98v>0.925)||(f98v<0.075));
+    for(var k98=0;k98<fd98.length;k98++){ var z98=fd98[k98]; if(z98[2]!==0&&z98[2]!==sd) continue;
+      var inR98=z98[0]<=z98[1]?(f98v>=z98[0]&&f98v<=z98[1]):(f98v>=z98[0]||f98v<=z98[1]);
+      if(inR98){ if(pitWin98&&(h+z98[3])<d) continue; d=h+z98[3]; } } }
   var r=_reachAt(i,sd); return d<r?d:r; }
 var _f88tab=null, _f88key='';
 function buildFenceTab88(){ /* [v88] 設置距離の段差を斜度制限（1サンプル最大0.35m）でなだらかにした表。描画・車両判定・カメラで同じラインを共有する */
@@ -5926,10 +5960,10 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
   if(courseIdx===0){
     fenceMat97G=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(96,150,105,0.95)','#3f5a44'),alphaTest:0.32,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97G.userData.kind='fence97';
     fenceMat97B=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(52,55,58,0.95)','#26282a'),alphaTest:0.32,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97B.userData.kind='fence97';
-    spongeMat97=new THREE.MeshStandardMaterial({color:0xd8cf9e,roughness:0.9,metalness:0.0,side:THREE.DoubleSide}); spongeMat97.userData.kind='sponge97';
-    tireMat97=new THREE.MeshStandardMaterial({map:tyreTex97(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide}); tireMat97.userData.kind='tire97';
   }
-  var postGreen97=[], postBlack97=[], postGrey97=[]; /* [v97] 支柱ジオメトリの受け皿（鈴鹿のみ） */
+  spongeMat97=new THREE.MeshStandardMaterial({color:0xd8cf9e,roughness:0.9,metalness:0.0,side:THREE.DoubleSide}); spongeMat97.userData.kind='sponge97'; /* [v99] スポンジ／タイヤ素材は全コースで生成 */
+  tireMat97=new THREE.MeshStandardMaterial({map:tyreTex97(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide}); tireMat97.userData.kind='tire97';
+  var postGreen97=[], postBlack97=[], postGrey97=[], postStd99=[]; /* [v97] 支柱ジオメトリの受け皿。[v99] 他コース用の標準色を追加 */
   var step=1, rows=Math.floor(SAMPLES/step); /* [v52] 行間隔は1サンプル */
   /* [v52] 法線を前後±20サンプルで平滑化（生の法線の微振動でフェンス頂点が飛び出すのを防ぐ）。生法線からのずれは40°まで */
   var SN=[];
@@ -6020,17 +6054,17 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
       else if(code==='B'){ rails(tA,tB); meshStripM(tA,tB,0.86,3.5,mMat97,0); } /* [v97] 金網の高さ 3.3→3.5（実物の標準高） */
       else if(code==='C'){ rails(tA,tB); }
       else if(code==='D'){ wallBase(tA,tB); capStrip(tA,tB); }
-      else if(code==='E'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+0.92; },courseIdx===0?tireMat97:tireMat,false,courseIdx===0,'tire'); }
+      else if(code==='E'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+0.92; },tireMat97,false,true,'tire'); } /* [v99] タイヤ質感とUVは全コース共通 */
       else if(code==='F'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+1.0; },tecMat,false,false,'tecpro'); }
       else if(code==='P'){ wallBase(tA,tB); capStrip(tA,tB); } /* [v97] ピットウォール */
       else if(code==='H'){ rails(tA,tB); meshStripM(tA,tB,0.86,2.2,mMat97,0); } /* [v97] ヘアピン イン側の低いフェンス */
       else if(code==='S'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+0.95; },spongeMat97,false,false,'sponge'); capStrip(tA,tB); } /* [v97] スポンジバリア */
       else if(code==='W'){ wallBase(tA,tB); capStrip(tA,tB); meshStripM(tA,tB,1.04,3.5,mMat97,0); } /* [v97] 立体交差の橋側壁＋金網 */
-      else if(code==='6'){ rails(tA,tB); meshStripM(tA,tB,0.86,6.0,fenceMat97G,2.2); } /* [v97] スプーンの Geobrugg 6m（レールの 2.2m 奥） */
+      else if(code==='6'){ rails(tA,tB); meshStripM(tA,tB,0.86,6.0,mMat97,2.2); } /* [v99] 金網素材は meshMat97 経由 */ /* [v97] スプーンの Geobrugg 6m（レールの 2.2m 奥） */
       else if(code==='2'){ rails(tA,tB); meshStripM(tA,tB,0.86,3.5,mMat97,6.5); } /* [v97] 130R アウトの二重構造（レールの 6.5m 奥に金網） */
       else { wallBase(tA,tB); meshStripM(tA,tB,0.95,3.6,mMat97,0); } /* G: 遠方の壁＋金網 */
     });
-    if(courseIdx===0){ /* [v97] 支柱の実体化（鈴鹿のみ）。金網支柱は約4m間隔（'6' は約6m）、レール支柱はラインの 0.3m 外側 */
+    { /* [v99] 支柱の実体化は全コース（鈴鹿の色分け／カメラホールは鈴鹿のみ）。金網支柱は約4m間隔（'6' は約6m）、レール支柱はラインの 0.3m 外側 */
       var meshTop97={A:4.3,B:3.5,G:3.6,H:2.2,W:3.5,'6':6.0,'2':3.5};
       for(var pi=0;pi<rows;pi++){
         var pcode=codes[pi];
@@ -6039,18 +6073,19 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
         var frP=pi/SAMPLES;
         if(hasRail&&pi%4===0){ var gx=bx[pi]+SN[pi].x*0.3*sd, gz=bz[pi]+SN[pi].z*0.3*sd;
           var gg=new THREE.BoxGeometry(0.14,0.86,0.14); gg.translate(gx,pts[pi].y+0.43,gz); postGrey97.push(gg); }
-        if(hasMesh&&!hole97At(pi,sd)){ var gap97=(pcode==='6')?6:4;
+        if(hasMesh&&(courseIdx!==0||!hole97At(pi,sd))){ var gap97=(pcode==='6')?6:4;
           if(pi%gap97===0){ var moff=(pcode==='6')?2.2:((pcode==='2')?6.5:0);
             var mx2=bx[pi]+SN[pi].x*moff*sd, mz2=bz[pi]+SN[pi].z*moff*sd, mh=meshTop97[pcode];
             var mg=new THREE.BoxGeometry(0.16,mh,0.16); mg.translate(mx2,pts[pi].y+mh/2,mz2);
-            if(pcode!=='6'&&(frP>=0.94||frP<=0.31)) postBlack97.push(mg); else postGreen97.push(mg); } }
+            if(courseIdx!==0) postStd99.push(mg); else if(pcode!=='6'&&(frP>=0.94||frP<=0.31)) postBlack97.push(mg); else postGreen97.push(mg); } }
       }
     }
   });
-  if(courseIdx===0){ /* [v97] 支柱を色ごとに結合して追加（ドローコールは色ごとに1つ） */
+  { /* [v99] 支柱を色ごとに結合して追加（全コース。ドローコールは色ごとに1つ） */
     if(postGreen97.length){ var pm1=new THREE.Mesh(mergeGeoms96(postGreen97),new THREE.MeshStandardMaterial({color:0x3f5a44,roughness:0.8})); pm1.userData.fencePart=true; trackGroup.add(pm1); }
     if(postBlack97.length){ var pm2=new THREE.Mesh(mergeGeoms96(postBlack97),new THREE.MeshStandardMaterial({color:0x26282a,roughness:0.8})); pm2.userData.fencePart=true; trackGroup.add(pm2); }
     if(postGrey97.length){ var pm3=new THREE.Mesh(mergeGeoms96(postGrey97),new THREE.MeshStandardMaterial({color:0x6d7278,roughness:0.7,metalness:0.3})); pm3.userData.fencePart=true; trackGroup.add(pm3); }
+    if(postStd99.length){ var pm4=new THREE.Mesh(mergeGeoms96(postStd99),new THREE.MeshStandardMaterial({color:0x5a655c,roughness:0.8})); pm4.userData.fencePart=true; trackGroup.add(pm4); }
   }
 }
 /* [v96] コースの見た目モード（個人設定 f1_gfx：'0'=今のまま / '1'=リアル優先）。
@@ -6068,8 +6103,8 @@ function buildTrackScene(){
   if(_groundMatOrig96&&ground) ground.material=_groundMatOrig96; /* [v96] buildApron 等が元マテリアルを参照できるよう先に戻す（差し替えは構築の最後） */
   trackGroup.add(buildRibbon(ROAD_HALF,0.02,roadMat,11));
   if(COURSES[courseIdx].runoff) buildRunoff(); /* [v51] コーナー別のランオフ面 */
-  if(courseIdx===0) buildKerb97(); /* [v97] 縁石（両モード共通・鈴鹿のみ） */
-  else trackGroup.add(buildRibbon(ROAD_HALF+5,-0.02,shoulderMat,30)); /* [v43] 路肩は路面+5mに連動（従来は固定13mでコース幅と比率が合わなかった） */
+  buildKerb97(); /* [v98] 縁石（両モード共通・全コース） */
+  if(courseIdx!==0) trackGroup.add(buildRibbon(ROAD_HALF+5,-0.02,shoulderMat,30)); /* [v43] 路肩は路面+5mに連動（鈴鹿は縁石＋緑帯のため付けない） */
 /* start line */
 (function(){
   var p=sampleAt(0), n=normalAt(0);
@@ -6436,12 +6471,43 @@ function mergeGeoms96(geoms){ /* [v96] 位置・法線・UV（・色）を持つ
   out.setIndex(idx);
   return out;
 }
-function kerbTex96(){ /* [v96] 縁石の赤白テクスチャ */
-  var c=document.createElement('canvas'); c.width=128; c.height=16;
+function kerbTex96(){ /* [v96] 縁石の赤白テクスチャ。[v98] 512x64化＋異方性（128x16では近接でブロック状になった） */
+  var c=document.createElement('canvas'); c.width=512; c.height=64;
   var g=c.getContext('2d');
-  g.fillStyle='#e8e4da'; g.fillRect(0,0,128,16);
-  g.fillStyle='#c0272d'; g.fillRect(64,0,64,16);
-  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  g.fillStyle='#e8e4da'; g.fillRect(0,0,512,64);
+  g.fillStyle='#c0272d'; g.fillRect(256,0,256,64);
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
+  if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function kerbTex98(c1,c2){ /* [v98] コース別の縁石色（スパは赤黄） */
+  var c=document.createElement('canvas'); c.width=512; c.height=64;
+  var g=c.getContext('2d');
+  g.fillStyle=c2; g.fillRect(0,0,512,64);
+  g.fillStyle=c1; g.fillRect(256,0,256,64);
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
+  if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function kerbTex100T(){ /* [v100] モンツァのトリコローレ（赤・白・緑） */
+  var c=document.createElement('canvas'); c.width=512; c.height=64;
+  var g=c.getContext('2d');
+  g.fillStyle='#c0272d'; g.fillRect(0,0,171,64);
+  g.fillStyle='#e8e4da'; g.fillRect(171,0,170,64);
+  g.fillStyle='#1d7a3a'; g.fillRect(341,0,171,64);
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
+  if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function astroTex100(base){ /* [v100] 人工芝エプロンの質感（斑点ノイズ） */
+  var c=document.createElement('canvas'); c.width=256; c.height=64;
+  var g=c.getContext('2d');
+  g.fillStyle=base; g.fillRect(0,0,256,64);
+  var seed=777;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  for(var i=0;i<1100;i++){ g.fillStyle=rnd()<0.5?'rgba(0,0,0,0.20)':'rgba(255,255,255,0.10)';
+    g.fillRect(Math.floor(rnd()*256),Math.floor(rnd()*64),2,1); }
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
   return t;
 }
@@ -6494,7 +6560,65 @@ var KERB97=[
 var BLUE97=[ /* 出口の青線（T1/T2/T8/T9/T14/130R） */
  [0.116,0.130,-1],[0.150,0.172,-1],[0.390,0.402,-1],[0.418,0.440,-1],[0.694,0.714,1],[0.856,0.878,1]
 ];
-function kerbAt97(frac,side){ /* [v97] その地点の縁石種別 'S'/'D'/null */
+var KERB98T={
+ 0:KERB97,
+ 1:[ /* FUJI [v100] 調査照合（research100_kerb.md）。75R はイン側のみ。人工芝エプロンは buildKerb97 の AP100 で別途描画 */
+  [0.130,0.153, 1,'S'],[0.130,0.153,-1,'S'],
+  [0.167,0.182, 1,'S'],
+  [0.254,0.272, 1,'S'],[0.254,0.272,-1,'S'],
+  [0.288,0.311, 1,'S'],[0.288,0.311,-1,'S'],
+  [0.314,0.379, 1,'S'],[0.314,0.379,-1,'S'],
+  [0.405,0.448, 1,'S'],[0.405,0.448,-1,'S'],
+  [0.472,0.492, 1,'S'],[0.472,0.492,-1,'S'],
+  [0.522,0.543, 1,'S'],[0.522,0.543,-1,'S'],
+  [0.588,0.635, 1,'S'],[0.588,0.635,-1,'S'],
+  [0.640,0.736, 1,'S'],[0.640,0.736,-1,'S'],
+  [0.757,0.799, 1,'S'],[0.757,0.799,-1,'S']
+ ],
+ 2:[ /* MONACO [v100] 調査照合。サン・デボーテはイン側のみ、トンネル内は縁石なし、タバクはイン側のみ。'Y' は黄色縁石 */
+  [0.000,0.050, 1,'S'],
+  [0.087,0.101, 1,'S'],[0.087,0.101,-1,'S'],
+  [0.188,0.199, 1,'S'],[0.188,0.199,-1,'S'],
+  [0.206,0.230, 1,'S'],[0.206,0.230,-1,'S'],
+  [0.299,0.314, 1,'S'],[0.299,0.314,-1,'S'],
+  [0.326,0.360, 1,'S'],[0.326,0.360,-1,'S'],
+  [0.487,0.505, 1,'S'],[0.505,0.527, 1,'Y'],[0.487,0.527,-1,'S'],
+  [0.527,0.560,-1,'S'],
+  [0.560,0.598, 1,'S'],[0.560,0.598,-1,'S'],
+  [0.777,0.811, 1,'Y'],[0.777,0.811,-1,'S'],
+  [0.862,0.938, 1,'S'],[0.862,0.938,-1,'S'],
+  [0.960,0.988, 1,'S'],[0.960,0.988,-1,'S']
+ ],
+ 3:[ /* SPA [v100] 調査照合。色は赤黄（コース色）。'W' はオー・ルージュの幅1.6m単一エイペックス縁石（2022年新設） */
+  [0.016,0.029, 1,'S'],[0.016,0.029,-1,'S'],
+  [0.113,0.136,-1,'W'],[0.136,0.156,-1,'S'],[0.113,0.156, 1,'S'],
+  [0.306,0.333, 1,'S'],[0.306,0.333,-1,'S'],
+  [0.339,0.354, 1,'S'],[0.339,0.354,-1,'S'],
+  [0.390,0.420, 1,'S'],[0.390,0.420,-1,'S'],
+  [0.430,0.446, 1,'S'],[0.430,0.446,-1,'S'],
+  [0.504,0.527, 1,'S'],[0.504,0.527,-1,'S'],
+  [0.530,0.560, 1,'S'],[0.530,0.560,-1,'S'],
+  [0.600,0.645, 1,'S'],[0.600,0.645,-1,'S'],
+  [0.666,0.683, 1,'S'],[0.666,0.683,-1,'S'],
+  [0.695,0.718, 1,'S'],[0.695,0.718,-1,'S'],
+  [0.809,0.817, 1,'S'],[0.809,0.817,-1,'S'],
+  [0.843,0.860, 1,'S'],[0.843,0.860,-1,'S'],
+  [0.924,0.946, 1,'S'],[0.924,0.946,-1,'S']
+ ],
+ 4:[ /* MONZA [v100] 調査照合。'T' はトリコローレ（ガイドで明記のある区間のみ。他は赤白） */
+  [0.090,0.110, 1,'T'],[0.090,0.110,-1,'T'],
+  [0.119,0.222, 1,'S'],[0.119,0.222,-1,'S'],
+  [0.300,0.328, 1,'S'],[0.300,0.328,-1,'S'],
+  [0.363,0.393, 1,'S'],[0.363,0.393,-1,'T'],
+  [0.426,0.441, 1,'S'],[0.426,0.441,-1,'S'],
+  [0.613,0.640, 1,'S'],[0.613,0.640,-1,'S'],
+  [0.640,0.659, 1,'T'],[0.640,0.659,-1,'S'],
+  [0.817,0.889, 1,'S'],[0.817,0.889,-1,'T']
+ ]
+};
+var KERB_COL98={0:['#c0272d','#e8e4da'],1:['#c0272d','#e8e4da'],2:['#c0272d','#e8e4da'],3:['#cf3527','#f0b90f'],4:['#c0272d','#e8e4da']}; /* [v98] スパのみ赤黄 */
+function kerbAt97(frac,side){ /* [v97] その地点の縁石種別 'S'/'D'/null。[v98] コース別の表（KERB98T）を引く */
+  var KERB97=KERB98T[courseIdx]||[];
   var f=((frac%1)+1)%1;
   for(var i=0;i<KERB97.length;i++){ var k=KERB97[i];
     if(k[2]===side){ if(k[0]<=k[1]){ if(f>=k[0]&&f<=k[1]) return k[3]; } else { if(f>=k[0]||f<=k[1]) return k[3]; } } }
@@ -6502,7 +6626,8 @@ function kerbAt97(frac,side){ /* [v97] その地点の縁石種別 'S'/'D'/null 
 }
 function kerbOuter97(frac,side){ /* [v97] 縁石の外端（路端からの距離）。減速判定用 */
   var t=kerbAt97(frac,side);
-  if(t==='S') return 0.45;
+  if(t==='S'||t==='Y'||t==='T') return 0.45;
+  if(t==='W') return 1.05; /* [v100] 幅広縁石 */
   if(t==='D') return 1.45;
   return 0.40;
 }
@@ -6512,20 +6637,26 @@ function greenApronTex97(){ /* [v97] ヘアピン内側の緑エプロン（SUZU
   g.fillStyle='#1d6b35'; g.fillRect(0,0,512,64);
   g.fillStyle='#ffffff'; g.font='bold 28px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
   g.fillText('SUZUKA CIRCUIT',256,32);
-  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; /* [v98] */
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
   return t;
 }
 function buildStrip97(f0,f1,sd,o0r,o1r,yOff,mat,period,uPh){ /* [v97] 帯1本。o0r/o1r は half からの相対オフセット（行ごとに half を取り直す）。
-   UV は u=進行距離/period とし、赤白が進行方向に繰り返す（v96 の u=幅方向だと縦縞の帯になるため是正） */
+   UV は u=進行距離/period とし、赤白が進行方向に繰り返す。[v98] 0.5サンプル間隔＋位置・法線・高さを補間に変更
+   （v97 の step2＋整数サンプルでは折れ線が滑らかな端から最大約6cmずれ、ギザギザに見えた） */
   if(f1<f0) f1+=1;
-  var step=2, iF0=f0*SAMPLES, iF1=f1*SAMPLES, rows=Math.max(2,Math.round((iF1-iF0)/step));
+  var iF0=f0*SAMPLES, iF1=f1*SAMPLES, rows=Math.max(4,Math.round((iF1-iF0)/0.5));
   var pos=[],uvs=[],idxA=[];
   for(var r=0;r<=rows;r++){
-    var iF=iF0+(iF1-iF0)*r/rows, idx=((Math.floor(iF)%SAMPLES)+SAMPLES)%SAMPLES;
-    var p=sampleAt(idx), n=normalAt(idx), hf=halfAtIdxF(iF);
-    var o0=hf+o0r, o1=hf+o1r, y=p.y+yOff;
-    pos.push(p.x+n.x*o0*sd,y,p.z+n.z*o0*sd, p.x+n.x*o1*sd,y,p.z+n.z*o1*sd);
+    var iF=iF0+(iF1-iF0)*r/rows;
+    var fi=Math.floor(iF), fr=iF-fi;
+    var idx=((fi%SAMPLES)+SAMPLES)%SAMPLES, idx1=(idx+1)%SAMPLES;
+    var pa=sampleAt(idx), pb=sampleAt(idx1), na=normalAt(idx), nb=normalAt(idx1);
+    var px=pa.x+(pb.x-pa.x)*fr, py=pa.y+(pb.y-pa.y)*fr, pz=pa.z+(pb.z-pa.z)*fr;
+    var nx=na.x+(nb.x-na.x)*fr, nz=na.z+(nb.z-na.z)*fr; var nl=Math.hypot(nx,nz)||1; nx/=nl; nz/=nl;
+    var hf=halfAtIdxF(iF);
+    var o0=hf+o0r, o1=hf+o1r, y=py+yOff;
+    pos.push(px+nx*o0*sd,y,pz+nz*o0*sd, px+nx*o1*sd,y,pz+nz*o1*sd);
     var u=(iF/SAMPLES*TRACK_LEN)/period+(uPh||0);
     uvs.push(u,0, u,1);
     if(r<rows){ var a=r*2; idxA.push(a,a+2,a+1, a+1,a+2,a+3); }
@@ -6537,14 +6668,27 @@ function buildStrip97(f0,f1,sd,o0r,o1r,yOff,mat,period,uPh){ /* [v97] 帯1本。
   var m=new THREE.Mesh(geo,mat); m.userData.kerb97=true; m.receiveShadow=true;
   trackGroup.add(m);
 }
-function buildKerb97(){ /* [v97] 鈴鹿の縁石（両モード共通）。シングル帯＋ダブル第2帯（+0.055、位相半周期ずらし）、出口の青線、ヘアピンの緑エプロン */
-  var matS=new THREE.MeshStandardMaterial({map:kerbTex96(),roughness:0.85,side:THREE.DoubleSide});
+function buildKerb97(){ /* [v97] 縁石（両モード共通）。[v98] 全コース対応（配置 KERB98T／色 KERB_COL98）。ダブル・青線・緑エプロンは鈴鹿のみ */
+  var T=KERB98T[courseIdx]; if(!T||!T.length) return;
+  var col=KERB_COL98[courseIdx]||KERB_COL98[0];
+  var matS=new THREE.MeshStandardMaterial({map:kerbTex98(col[0],col[1]),roughness:0.85,side:THREE.DoubleSide});
+  var matY=new THREE.MeshStandardMaterial({map:kerbTex98('#dfa812','#efe9d6'),roughness:0.85,side:THREE.DoubleSide}); /* [v100] 黄色縁石（モナコ） */
+  var matT=new THREE.MeshStandardMaterial({map:kerbTex100T(),roughness:0.85,side:THREE.DoubleSide}); /* [v100] トリコローレ（モンツァ） */
+  for(var k=0;k<T.length;k++){ var e=T[k];
+    var matK=(e[3]==='Y')?matY:((e[3]==='T')?matT:matS);
+    if(e[3]==='W'){ buildStrip97(e[0],e[1],e[2],-0.55,1.05,0.02,matS,2.0,0); continue; } /* [v100] 幅広（1.6m） */
+    buildStrip97(e[0],e[1],e[2],-0.55,0.45,0.02,matK,2.0,0);
+    if(e[3]==='D') buildStrip97(e[0],e[1],e[2],0.45,1.45,0.055,matK,2.0,0.5);
+  }
+  if(courseIdx===1){ /* [v100] 富士の人工芝エプロン（緑／赤）。鈴鹿ヘアピンと同じ描き方で縁石の内側に敷く */
+    var matApG=new THREE.MeshStandardMaterial({map:astroTex100('#2e7d32'),roughness:0.95,side:THREE.DoubleSide});
+    var matApR=new THREE.MeshStandardMaterial({map:astroTex100('#b03a2e'),roughness:0.95,side:THREE.DoubleSide});
+    var AP100=[[0.254,0.272,-1,matApG],[0.405,0.448,-1,matApR],[0.588,0.620,1,matApR],[0.695,0.736,1,matApG],[0.757,0.799,1,matApG]];
+    for(var a100=0;a100<AP100.length;a100++){ var ap=AP100[a100]; buildStrip97(ap[0],ap[1],ap[2],-2.05,-0.55,0.015,ap[3],6.0,0); }
+  }
+  if(courseIdx!==0) return;
   var matBlue=new THREE.MeshStandardMaterial({color:0x2456c8,roughness:0.85,side:THREE.DoubleSide});
   var matApron=new THREE.MeshStandardMaterial({map:greenApronTex97(),roughness:0.85,side:THREE.DoubleSide});
-  for(var k=0;k<KERB97.length;k++){ var e=KERB97[k];
-    buildStrip97(e[0],e[1],e[2],-0.55,0.45,0.02,matS,2.0,0);
-    if(e[3]==='D') buildStrip97(e[0],e[1],e[2],0.45,1.45,0.055,matS,2.0,0.5);
-  }
   for(var b=0;b<BLUE97.length;b++){ var bl=BLUE97[b];
     buildStrip97(bl[0],bl[1],bl[2],0.60,0.95,0.025,matBlue,2.0,0);
   }
@@ -8745,7 +8889,7 @@ function updatePlayer(dt){
   /* [v48] ピットレーンの制限速度は廃止（蒼介の指定）。レーン内の速度管理は自動運転の減速プロファイルが担う */
   player.offtrack=player._trackDist>halfAtIdx(player.idx)+0.4&&!_inLane&&player._pitAuto!=='out'; /* [v40] レーン内はオフトラック扱いしない [v57] 出口の合流中も扱いしない */
   player._offT=(player.offtrack&&Math.abs(vF)<5)?(player._offT||0)+dt:0; if(player._offT>1.5&&inRun()){ respawnPlayer(); player._offT=0; } // [v3] ウイニングラン中も復帰できる
-  if(player.offtrack){ var _h97=halfAtIdx(player.idx), _f97=player.idx/SAMPLES, _s97=Math.sign(_sd0)||1; var _o97=(courseIdx===0)?kerbOuter97(_f97,_s97):0.40; /* [v97] 縁石の上は少しだけ減速 */
+  if(player.offtrack){ var _h97=halfAtIdx(player.idx), _f97=player.idx/SAMPLES, _s97=Math.sign(_sd0)||1; var _o97=kerbOuter97(_f97,_s97); /* [v98] 全コースの表で判定（無い場所は従来どおり 0.40） */ /* [v97] 縁石の上は少しだけ減速 */
     if(player._trackDist<=_h97+_o97){ vF-=vF*0.16*dt; }
     else { var _k84=surfKindAt(player.pos.x,player.pos.z,player.idx); var _d84=_k84==='gravel'?1.05:(_k84==='grass'?0.55:0.12); if(player._trackDist<=_h97+_o97+1.1) _d84*=0.6; vF-=vF*_d84*dt; /* [v84] 路面種別ごとの減速（砂利1.05/芝0.55/アスファルト0.12、縁の浅い帯は6割） */ if(Math.random()<0.5) puff(player.pos,1.2,0.8,0xbfa06a); } } // [v5] 土ぼこり
   if(state==='count'&&!acc&&!input.boost&&!pitAuto){ vF=0; newVR=0; } /* [v91] カウント中の保持：アクセル/ERSの意図的な入力が無い間はブレーキ保持相当で静止する。坂の重力（[v49]）だけで転がり、無入力なのにフライングになるのを防ぐ（ブレーキ入力も保持として扱い、静止からの逆走もさせない） */
@@ -10174,7 +10318,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v97'; /* [v95] */
+var GAME_VERSION='v100'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
