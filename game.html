@@ -5626,8 +5626,9 @@ function runoffTexture(kind){
 var _roMats=null;
 function runoffMats(){
   if(_roMats) return _roMats;
+  var _gt101=ground.material.map.clone(); _gt101.repeat.set(1,1); _gt101.needsUpdate=true; /* [v101] 草テクスチャをプレーンと共有すると repeat=170 が世界UV（/64.7）にも効いて全面が平らな色になり、面の継ぎ目が混ざって見えた。複製して repeat=1 にし、UV側をプレーンの世界対応に合わせる */
   _roMats={
-    grass:new THREE.MeshStandardMaterial({map:ground.material.map,color:0xb9c4a4,roughness:1,metalness:0,side:THREE.DoubleSide}), /* [v89] 草帯専用：地面プレーンと同じ見た目だが両面。片面の ground.material のままだと+側の帯が裏向きで描画されなかった */
+    grass:new THREE.MeshStandardMaterial({map:_gt101,color:0xb9c4a4,roughness:1,metalness:0,side:THREE.DoubleSide}), /* [v89] 草帯専用：地面プレーンと同じ見た目だが両面。片面の ground.material のままだと+側の帯が裏向きで描画されなかった */
     gravel:new THREE.MeshStandardMaterial({map:runoffTexture('gravel'),roughness:1,side:THREE.DoubleSide}),
     asphalt:new THREE.MeshStandardMaterial({map:runoffTexture('asphalt'),roughness:0.95,side:THREE.DoubleSide}),
     dirt:new THREE.MeshStandardMaterial({map:runoffTexture('dirt'),roughness:1,side:THREE.DoubleSide}),
@@ -5867,6 +5868,35 @@ function fenceOff85(i,sd){ /* [v88] フェンスのライン（中心線から�
 function _holeAt(i,sd){ if(!_reachHole) return 0; var e=_reachHole[((i%SAMPLES)+SAMPLES)%SAMPLES]; return e?e[sd<0?0:1]:0; } /* [v55] */
 
 /* [v51] コーナー別ランオフ：def.runoff の [f0,f1,side,type]（後勝ち、無指定は芝生）から両側のリボンを組む */
+function surfClamp101(x,z,y,ownI,ownOff){ /* [v101] 折り重なり区間で、自区間の地面を他区間の地面より上に出さない。他区間のサンプルの方が近い頂点は、他区間側の地面（visGroundAt）より 0.03 下に抑える。草の帯が隣の区間の砂の上に被さる「混ざり」の主因対策。立体交差（高低差5.5m以上）は対象外（橋桁は別メッシュが担う）。中心から10m以内の帯は他区間に負けることがほぼ無いので対象外（高速化） */
+  if(Math.abs(ownOff)<=10) return y;
+  var best=nearestOther101(ownI); if(best<0) return y;
+  var op=pts[best], dx=op.x-x, dz=op.z-z;
+  if(dx*dx+dz*dz>=ownOff*ownOff) return y; /* 自区間の方が近い＝自区間の面が正 */
+  var vo=visGroundAt(x,z,best);
+  return Math.min(y, vo-0.03);
+}
+var _oth101Idx=null, _oth101Stamp=null, _oth101Gen=0, _oth101Pts=null;
+function nearestOther101(i){ /* [v101] サンプル i の最寄り他区間サンプル（沿線距離120超・高低差5.5m未満）を返す。行ごとにキャッシュ */
+  if(_oth101Pts!==pts){ _oth101Pts=pts; _oth101Gen++;
+    if(!_oth101Idx||_oth101Idx.length<SAMPLES){ _oth101Idx=new Int32Array(SAMPLES); _oth101Stamp=new Int32Array(SAMPLES); } }
+  if(_oth101Stamp[i]===_oth101Gen) return _oth101Idx[i];
+  _oth101Stamp[i]=_oth101Gen;
+  var best=-1, bd=3600, p=pts[i];
+  if(_gHash){ var cs=60, ccx=Math.floor(p.x/cs), ccz=Math.floor(p.z/cs);
+    for(var a=ccx-1;a<=ccx+1;a++) for(var b=ccz-1;b<=ccz+1;b++){ var arr=_gHash[a+':'+b]; if(!arr) continue;
+      for(var j=0;j<arr.length;j++){ var oj=arr[j]; var dd=Math.abs(oj-i); if(dd>SAMPLES/2)dd=SAMPLES-dd; if(dd<=120) continue;
+        var op=pts[oj]; if(Math.abs(op.y-p.y)>=5.5) continue;
+        var dx=op.x-p.x, dz=op.z-p.z, d2=dx*dx+dz*dz; if(d2<bd){ bd=d2; best=oj; } } } }
+  _oth101Idx[i]=best; return best;
+}
+var _apronMat101=null;
+function apronMat101(){ /* [v101] エプロン専用マテリアル（草テクスチャの複製・repeat=1。プレーンと同じ世界UV対応で使う） */
+  if(_apronMat101) return _apronMat101;
+  var t=ground.material.map.clone(); t.repeat.set(1,1); t.needsUpdate=true;
+  _apronMat101=new THREE.MeshStandardMaterial({map:t,color:0xb9c4a4,roughness:1,metalness:0});
+  return _apronMat101;
+}
 function buildRunoff(){
   var def=COURSES[courseIdx], mats=runoffMats();
   function typeAt(frac,side){
@@ -5897,8 +5927,9 @@ function buildRunoff(){
           var _hB=halfArr?halfArr[i2]:ROAD_HALF; /* [v58] */
           var o0=Math.min(b2===0?_hB-0.5:_hB+bands[b2-1][0],_rch), o1=Math.min(_hB+bands[b2][0],_rch);
           var x0=p.x+n.x*o0*sd, z0=p.z+n.z*o0*sd, x1=p.x+n.x*o1*sd, z1=p.z+n.z*o1*sd;
-          pos.push(x0,p.y+colY[b2],z0, x1,p.y+colY[b2+1],z1);
-          if(colMat[b2]==='grass') uvs.push(x0/64.7,z0/64.7, x1/64.7,z1/64.7);
+          var y0=surfClamp101(x0,z0,p.y+colY[b2],i2,o0), y1=surfClamp101(x1,z1,p.y+colY[b2+1],i2,o1); /* [v101] */
+          pos.push(x0,y0,z0, x1,y1,z1);
+          if(colMat[b2]==='grass') uvs.push((x0+5500)/64.7,(5500-z0)/64.7, (x1+5500)/64.7,(5500-z1)/64.7); /* [v101] プレーンと同じ世界対応（u=(x+5500)/64.7, v=(5500-z)/64.7） */
           else { var v=rr*step/SAMPLES*TRACK_LEN/3; uvs.push(0,v, 1,v); }
           if(rr<rbX){ var a=(rr-ra)*2; idxA.push(a,a+2,a+1, a+1,a+2,a+3); }
         }
@@ -6183,9 +6214,12 @@ function buildApron(){
       for(var a=ccx-1;a<=ccx+1;a++) for(var b=ccz-1;b<=ccz+1;b++){
         var arr=_gHash[a+':'+b]; if(!arr) continue;
         for(var j=0;j<arr.length;j++){ var oj=arr[j]; var dd=Math.abs(oj-i); if(dd>SAMPLES/2)dd=SAMPLES-dd; if(dd<=120){ var _cti=tangentAt(i), _ctj=tangentAt(oj); if(_cti.x*_ctj.x+_cti.z*_ctj.z>0.5) continue; } /* [v54] 向かい合うレッグは他区間として彫る */
-          var op=pts[oj], dx=op.x-x, dz=op.z-z; if(dx*dx+dz*dz<3600&&op.y-0.3<y) y=op.y-0.3; }
+          var op=pts[oj], dx=op.x-x, dz=op.z-z; if(dx*dx+dz*dz<3600&&op.y-0.3<y) y=op.y-0.3;
+          if(dx*dx+dz*dz<900&&op.y-2.2<y) y=op.y-2.2; } /* [v101] 他区間の近く（30m以内）ではそのランオフ帯（一番深くて路面-1.9）より下まで潜らせる。-0.3 のままだと相手の砂の上に草の帯が被さった */
       }
-      pos.push(x,y,z); uvs.push(x/64.7,z/64.7);
+      y=surfClamp101(x,z,y,i,off); /* [v101] 他区間の地面より上に出さない */
+      if(ringI>=2){ var _ph101=planeHeightAt(x,z); if(y>_ph101+0.05) y=_ph101+0.05; } /* [v101] 外側リングは地面プレーンより上にも出さない（プレーンの上に草の帯が浮く「混ざり」対策） */
+      pos.push(x,y,z); uvs.push((x+5500)/64.7,(5500-z)/64.7); /* [v101] プレーンと同じ世界対応 */
     }
     if(r2<rows){ var a0=r2*cols; for(var c3=0;c3<cols-1;c3++){ var v0=a0+c3; idxA.push(v0,v0+cols,v0+1, v0+1,v0+cols,v0+cols+1); } }
   }
@@ -6193,7 +6227,7 @@ function buildApron(){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geo.setIndex(idxA); geo.computeVertexNormals();
-  var m=new THREE.Mesh(geo,ground.material); m.receiveShadow=true; m.userData.apron=true; trackGroup.add(m); /* [v49] userDataは検証用マーカー */
+  var m=new THREE.Mesh(geo,apronMat101()); m.receiveShadow=true; m.userData.apron=true; trackGroup.add(m); /* [v49] userDataは検証用マーカー。[v101] マテリアルは専用クローン（草テクスチャ repeat=1） */
 }
 /* [v49] 立体交差の橋：下を別区間が2.5m以上低い位置で通るサンプル列に、裏面デッキと側面スカートを付ける */
 function buildBridge(){
@@ -10318,7 +10352,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v100'; /* [v95] */
+var GAME_VERSION='v101'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
