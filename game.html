@@ -5555,24 +5555,20 @@ ground.rotation.x=-Math.PI/2; ground.position.y=0; ground.receiveShadow=true; /*
 scene.add(ground);
 
 /* road texture */
-function makeRoadTexture(){
-  var c=document.createElement('canvas'); c.width=128; c.height=256;
+function makeRoadTexture(){ /* [v102] 本物のオンボードと比較して作り替え：中グレーでマットなアスファルト。中央の黄色破線（実物に無い）と白線の焼き込み（太さがコース幅で変わる）を廃止し、白線は buildEdgeLines102 の実寸リボンへ。タイヤの黒ずみは実物の控えめさに合わせて薄くした */
+  var c=document.createElement('canvas'); c.width=256; c.height=256;
   var g=c.getContext('2d');
-  g.fillStyle='#2f3236'; g.fillRect(0,0,128,256);
-  for(var i=0;i<2600;i++){ var lv=Math.random();
-    g.fillStyle=lv<0.55?'rgba(255,255,255,'+(Math.random()*0.06)+')':'rgba(0,0,0,'+(Math.random()*0.16)+')';
-    g.fillRect(Math.random()*128,Math.random()*256,1.4,1.4); }
-  // [v5] タイヤの通り道の黒ずみ（左右2本の轍）と中央の薄い摩耗で「使われた路面」に
-  [30,98].forEach(function(x){ var rg=g.createLinearGradient(x-13,0,x+13,0);
-    rg.addColorStop(0,'rgba(0,0,0,0)'); rg.addColorStop(0.5,'rgba(0,0,0,0.20)'); rg.addColorStop(1,'rgba(0,0,0,0)');
-    g.fillStyle=rg; g.fillRect(x-13,0,26,256); });
-  g.fillStyle='rgba(0,0,0,0.10)'; g.fillRect(58,0,12,256);
-  // ひび割れ
-  g.strokeStyle='rgba(0,0,0,0.35)'; g.lineWidth=1;
-  for(var cr=0;cr<7;cr++){ g.beginPath(); var cx=Math.random()*128,cy=Math.random()*256; g.moveTo(cx,cy);
+  g.fillStyle='#46494d'; g.fillRect(0,0,256,256);
+  for(var i=0;i<2400;i++){ var lv=Math.random();
+    g.fillStyle=lv<0.55?'rgba(255,255,255,'+(Math.random()*0.05)+')':'rgba(0,0,0,'+(Math.random()*0.10)+')';
+    g.fillRect(Math.random()*256,Math.random()*256,1.6,1.6); }
+  [60,196].forEach(function(x){ var rg=g.createLinearGradient(x-34,0,x+34,0);
+    rg.addColorStop(0,'rgba(0,0,0,0)'); rg.addColorStop(0.5,'rgba(0,0,0,0.09)'); rg.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=rg; g.fillRect(x-34,0,68,256); });
+  g.fillStyle='rgba(0,0,0,0.045)'; g.fillRect(118,0,20,256);
+  g.strokeStyle='rgba(0,0,0,0.15)'; g.lineWidth=1;
+  for(var cr=0;cr<4;cr++){ g.beginPath(); var cx=Math.random()*256,cy=Math.random()*256; g.moveTo(cx,cy);
     for(var cs=0;cs<4;cs++){ cx+=(Math.random()-0.5)*22; cy+=Math.random()*20; g.lineTo(cx,cy); } g.stroke(); }
-  g.fillStyle='#e8e8e2'; g.fillRect(2,0,4,256); g.fillRect(122,0,4,256);
-  g.fillStyle='#f5c542'; g.fillRect(62,14,4,104);
   var t=new THREE.CanvasTexture(c);
   t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.RepeatWrapping;
   t.anisotropy=4; if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; else if(THREE.sRGBEncoding) t.encoding=THREE.sRGBEncoding;
@@ -5598,7 +5594,7 @@ function buildRibbon(halfW,y,mat,vScale){
   var m=new THREE.Mesh(geo,mat); m.receiveShadow=true; return m;
 }
 var roadTex=makeRoadTexture(); // [v5] 同じ絵を bump にも使い、アスファルトの凹凸を光で拾わせる
-var roadMat=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:0.35,roughness:0.42,metalness:0.05,envMapIntensity:1.1,side:THREE.DoubleSide}); // [v6] 路面に濡れたようなツヤ（空が映り込む）で劇的に見た目を変える
+var roadMat=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:0.12,roughness:0.9,metalness:0.0,envMapIntensity:0.3,side:THREE.DoubleSide}); // [v102] 実物の乾いたアスファルトはほぼマット（[v6] の濡れツヤは実物と違うため廃止）
 var shoulderMat=new THREE.MeshStandardMaterial({color:0xc9b98f,roughness:1,side:THREE.DoubleSide});
 /* [v4] 路面リボンの scene 追加は buildTrackScene() 側で行う（コース切替で作り直すため） */
 
@@ -5770,13 +5766,13 @@ function hole97At(i,sd){ /* [v97] その行がカメラホール内か */
     if(df<1.1/TRACK_LEN) return true; }
   return false;
 }
-function fenceTexture97(lineColor,postColor){ /* [v97] fenceTexture の色違い（鈴鹿の緑／黒）。描画パラメータ（線幅2・間隔18・支柱9px・上下帯5px）は現行と同一 */
+function fenceTexture97(lineColor,postColor){ /* [v102] fenceTexture と同じ描画パラメータ（目9px・線幅1.2・水平ケーブル）。支柱帯は実支柱と二重になるため廃止（postColor 引数は互換のため残す） */
   var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
   g.clearRect(0,0,256,256);
-  g.strokeStyle=lineColor; g.lineWidth=2;
-  for(var d=-256;d<512;d+=18){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
-  g.fillStyle=postColor; g.fillRect(0,0,9,256);
-  g.fillStyle='rgba(160,166,172,0.9)'; g.fillRect(0,0,256,5); g.fillRect(0,251,256,5);
+  g.strokeStyle=lineColor; g.lineWidth=1.2;
+  for(var d=-256;d<512;d+=9){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
+  g.strokeStyle=lineColor; g.lineWidth=2.2;
+  [2,86,170,254].forEach(function(y){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); });
   var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
   return t;
@@ -5897,6 +5893,23 @@ function apronMat101(){ /* [v101] エプロン専用マテリアル（草テク�
   _apronMat101=new THREE.MeshStandardMaterial({map:t,color:0xb9c4a4,roughness:1,metalness:0});
   return _apronMat101;
 }
+function buildEdgeLines102(){ /* [v102] 白線を実寸で描く別リボン：幅0.15m、外端は路端から2cm内側。コース幅に追従する */
+  var seg=Math.min(6000,Math.max(600,Math.round(TRACK_LEN/1.2))), positions=[],indices=[];
+  for(var i=0;i<=seg;i++){
+    var idx=(i/seg)*SAMPLES, i0=Math.floor(idx)%SAMPLES, fr=idx-Math.floor(idx);
+    var p=sampleAt(i0).clone().lerp(sampleAt(i0+1),fr);
+    var n=normalAt(i0);
+    var hw=halfArr?halfAtIdxF(idx):ROAD_HALF;
+    var oI=hw-0.17, oO=hw-0.02;
+    positions.push(p.x+n.x*oI,p.y+0.035,p.z+n.z*oI, p.x+n.x*oO,p.y+0.035,p.z+n.z*oO, p.x-n.x*oO,p.y+0.035,p.z-n.z*oO, p.x-n.x*oI,p.y+0.035,p.z-n.z*oI);
+    if(i<seg){ var a=i*4; indices.push(a,a+1,a+4, a+1,a+5,a+4, a+2,a+3,a+6, a+3,a+7,a+6); }
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xe9ebe4,roughness:0.75,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+  m.receiveShadow=true; m.userData.edgeLine102=true; return m;
+}
 function buildRunoff(){
   var def=COURSES[courseIdx], mats=runoffMats();
   function typeAt(frac,side){
@@ -5945,13 +5958,24 @@ function buildRunoff(){
   });
 }
 /* [v51] キャッチフェンスのテクスチャ（4mタイル：格子＋支柱＋上下の縁） */
-function fenceTexture(){ /* [v90] 金網の描画パラメータを v80 当時の値に戻した（線幅2・間隔18・線色 rgba(205,212,218,0.95)・支柱 #878d93 9px・上下帯 rgba(160,166,172,0.9) 5px）。v85 で太く密にした金網は被覆率が約0.33→0.50に上がり、近距離のフェンスがベール状に画面を覆って暗く見える主因だった。配置・形態（v88）は不変 */
+function fenceTexture(){ /* [v102] 本物のオンボードと比較して作り替え：実物の金網は目が細かくほぼ透明に見えるため、目を 18px→9px（沿線約0.14m）・線幅 2→1.2 にし、テクスチャ内の支柱帯（実支柱と二重になる）と上下帯を削除。代わりに実物にある水平ケーブルを3本入れた。[v90] の v80 パラメータ復帰は本件で置き換え */
   var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
   g.clearRect(0,0,256,256);
-  g.strokeStyle='rgba(205,212,218,0.95)'; g.lineWidth=2;
-  for(var d=-256;d<512;d+=18){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
-  g.fillStyle='#878d93'; g.fillRect(0,0,9,256);
-  g.fillStyle='rgba(160,166,172,0.9)'; g.fillRect(0,0,256,5); g.fillRect(0,251,256,5);
+  g.strokeStyle='rgba(205,212,218,0.95)'; g.lineWidth=1.2;
+  for(var d=-256;d<512;d+=9){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
+  g.strokeStyle='rgba(190,196,202,0.9)'; g.lineWidth=2.2;
+  [2,86,170,254].forEach(function(y){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); });
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function railTexture102(){ /* [v102] ガードレールの波板（Wビーム）の明暗：上端ハイライト→稜線→谷の影→下端の影を縦グラデーションで再現し、実物の明るい銀色に寄せる。4mタイルの継ぎ目にパネルジョイントの縦線 */
+  var c=document.createElement('canvas'); c.width=256; c.height=64; var g=c.getContext('2d');
+  var gr=g.createLinearGradient(0,0,0,64);
+  gr.addColorStop(0,'#eef1f4'); gr.addColorStop(0.22,'#c9ced4'); gr.addColorStop(0.45,'#dde1e6'); gr.addColorStop(0.72,'#a9afb7'); gr.addColorStop(1,'#787e85');
+  g.fillStyle=gr; g.fillRect(0,0,256,64);
+  for(var i=0;i<300;i++){ var v=Math.random(); g.fillStyle=v<0.5?'rgba(60,64,70,'+(Math.random()*0.05)+')':'rgba(255,255,255,'+(Math.random()*0.05)+')'; g.fillRect(Math.random()*256,Math.random()*64,2,1.5); }
+  g.fillStyle='rgba(40,42,46,0.28)'; g.fillRect(0,0,2,64);
   var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
   return t;
@@ -5977,11 +6001,11 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
   var wallMat=new THREE.MeshStandardMaterial({map:wallTexture85(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide});
   wallMat.userData.kind='wall85';
   var capMat=new THREE.MeshStandardMaterial({color:0x8f9296,roughness:0.6,metalness:0.3,side:THREE.DoubleSide});
-  var fenceMat=new THREE.MeshStandardMaterial({map:fenceTexture(),alphaTest:0.32,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); /* [v90] alphaTest・roughness・metalness も v80 の値に復帰（alphaTest 0.32 は遠距離で金網テクセルが間引かれベール化を抑える） */
+  var fenceMat=new THREE.MeshStandardMaterial({map:fenceTexture(),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); /* [v90] alphaTest・roughness・metalness も v80 の値に復帰（alphaTest 0.32 は遠距離で金網テクセルが間引かれベール化を抑える） */
   fenceMat.userData.kind='fence';
-  var railMat=new THREE.MeshStandardMaterial({color:0xc9ced4,roughness:0.35,metalness:0.65,side:THREE.DoubleSide}); /* [v90] ガードレール上段の色・質感を v80 の railTop に復帰（[v88] の一段配色から変更） */
+  var railMat=new THREE.MeshStandardMaterial({map:railTexture102(),roughness:0.38,metalness:0.5,side:THREE.DoubleSide}); /* [v102] 波板テクスチャ */ /* [v90] ガードレール上段の色・質感を v80 の railTop に復帰（[v88] の一段配色から変更） */
   railMat.userData.kind='rail88';
-  var railLowMat=new THREE.MeshStandardMaterial({color:0x74797f,roughness:0.5,metalness:0.55,side:THREE.DoubleSide}); /* [v90] 下段は v80 の railLow */
+  var railLowMat=new THREE.MeshStandardMaterial({map:railTexture102(),roughness:0.38,metalness:0.5,side:THREE.DoubleSide}); /* [v102] 下段も実物どおり同じ銀色の波板（[v90] の暗い下段は実物と違うため置き換え） */ /* [v90] 下段は v80 の railLow */
   railLowMat.userData.kind='rail88';
   var tireMat=new THREE.MeshStandardMaterial({color:0x232527,roughness:0.95,metalness:0.0,side:THREE.DoubleSide}); /* [v88] タイヤバリア */
   tireMat.userData.kind='tire88';
@@ -5989,8 +6013,8 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
   tecMat.userData.kind='tecpro88';
   var fenceMat97G=null, fenceMat97B=null, spongeMat97=null, tireMat97=null; /* [v97] 鈴鹿専用マテリアル（緑／黒の金網、スポンジ、タイヤ質感） */
   if(courseIdx===0){
-    fenceMat97G=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(96,150,105,0.95)','#3f5a44'),alphaTest:0.32,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97G.userData.kind='fence97';
-    fenceMat97B=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(52,55,58,0.95)','#26282a'),alphaTest:0.32,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97B.userData.kind='fence97';
+    fenceMat97G=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(96,150,105,0.95)','#3f5a44'),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97G.userData.kind='fence97';
+    fenceMat97B=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(52,55,58,0.95)','#26282a'),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97B.userData.kind='fence97';
   }
   spongeMat97=new THREE.MeshStandardMaterial({color:0xd8cf9e,roughness:0.9,metalness:0.0,side:THREE.DoubleSide}); spongeMat97.userData.kind='sponge97'; /* [v99] スポンジ／タイヤ素材は全コースで生成 */
   tireMat97=new THREE.MeshStandardMaterial({map:tyreTex97(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide}); tireMat97.userData.kind='tire97';
@@ -6059,7 +6083,7 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
     function groundY(i,vx,vz,p){ return Math.max(p.y-2.6, planeHeightAt(vx,vz)+0.04); } /* 下端を描画地面まで伸ばして接地させる（崖地では路面-2.6で止める） */
     function wallBase(tA,tB){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+0.95; },wallMat,false,true,'wall'); }
     function capStrip(tA,tB){ stripRows(tA,tB,0.95,1.04,capMat,false,false,'cap'); }
-    function rails(tA,tB){ stripRows(tA,tB,0.16,0.46,railLowMat,false,false,'rail'); stripRows(tA,tB,0.52,0.84,railMat,false,false,'rail'); } /* [v90] 下段=railLow・上段=railTop の v80 二段配色 */
+    function rails(tA,tB){ stripRows(tA,tB,0.16,0.46,railLowMat,false,true,'rail'); stripRows(tA,tB,0.52,0.84,railMat,false,true,'rail'); } /* [v102] 波板テクスチャ用に UV を付与 */ /* [v90] 下段=railLow・上段=railTop の v80 二段配色 */
     function meshStrip(tA,tB,y0,h){ stripRows(tA,tB,y0,function(fr,i,vx,vz,p){ return p.y+h; },fenceMat,true,false,'mesh'); }
     function meshStripM(tA,tB,y0,h,mat,off){ /* [v97] マテリアルとラインオフセットを指定できる金網 */
       stripOff97=off||0;
@@ -6133,6 +6157,7 @@ function buildTrackScene(){
   wheel96=null; /* [v96] */
   if(_groundMatOrig96&&ground) ground.material=_groundMatOrig96; /* [v96] buildApron 等が元マテリアルを参照できるよう先に戻す（差し替えは構築の最後） */
   trackGroup.add(buildRibbon(ROAD_HALF,0.02,roadMat,11));
+  trackGroup.add(buildEdgeLines102()); /* [v102] 白線（実寸リボン） */
   if(COURSES[courseIdx].runoff) buildRunoff(); /* [v51] コーナー別のランオフ面 */
   buildKerb97(); /* [v98] 縁石（両モード共通・全コース） */
   if(courseIdx!==0) trackGroup.add(buildRibbon(ROAD_HALF+5,-0.02,shoulderMat,30)); /* [v43] 路肩は路面+5mに連動（鈴鹿は縁石＋緑帯のため付けない） */
@@ -10352,7 +10377,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v101'; /* [v95] */
+var GAME_VERSION='v102'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
