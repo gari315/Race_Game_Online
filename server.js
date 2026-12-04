@@ -14,7 +14,7 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 8080;
 const MAX_MEMBERS = 5;
 const HIRAGANA = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'];
-const DEFAULT_SETTINGS = { course: 0, mode: 0, ai: true, aiCount: 4, level: 0, crash: 1, jump: 1 }; // [v81] jump=フライングのペナルティ(1=あり/+5秒, 0=なし) // [v48] aiCount=AI台数(0..8), level=AIレベル(0..5、5=適応) // [v71] crash=クラッシュ3段階(0=なし/1=今ぐらい/2=大クラッシュ) // [v40] mode=レースモード(0..3)
+const DEFAULT_SETTINGS = { course: 0, mode: 0, ai: true, aiCount: 4, level: 0, crash: 1, jump: 1, pen: 1 }; // [v103] pen=ペナルティ全体(1=あり) // [v81] jump=フライングのペナルティ(1=あり/+5秒, 0=なし) // [v48] aiCount=AI台数(0..8), level=AIレベル(0..5、5=適応) // [v71] crash=クラッシュ3段階(0=なし/1=今ぐらい/2=大クラッシュ) // [v40] mode=レースモード(0..3)
 const STATE_FIELDS = ['x', 'z', 'heading', 'vx', 'vz', 'steer', 'progress', 'lap'];
 
 /* ---------------- HTTP（ヘルスチェック用） ---------------- */
@@ -138,7 +138,7 @@ function handleCreate(ws, msg) {
   const room = {
     code,
     hostId: ws.playerId,
-    settings: { course: DEFAULT_SETTINGS.course, mode: DEFAULT_SETTINGS.mode, ai: DEFAULT_SETTINGS.ai, aiCount: DEFAULT_SETTINGS.aiCount, level: DEFAULT_SETTINGS.level, crash: DEFAULT_SETTINGS.crash, jump: DEFAULT_SETTINGS.jump }, // [v48] [v81]
+    settings: { course: DEFAULT_SETTINGS.course, mode: DEFAULT_SETTINGS.mode, ai: DEFAULT_SETTINGS.ai, aiCount: DEFAULT_SETTINGS.aiCount, level: DEFAULT_SETTINGS.level, crash: DEFAULT_SETTINGS.crash, jump: DEFAULT_SETTINGS.jump, pen: DEFAULT_SETTINGS.pen }, // [v48] [v81] [v103]
     phase: 'lobby',
     members: [],
     racers: [],
@@ -146,6 +146,7 @@ function handleCreate(ws, msg) {
     firstGoal: false,
     raceOver: false,
     gridClaims: {}, // [v94] グリッド確保（slot -> memberId）。ロビー中のみ有効
+    scOn: false, scTimer: null, // [v103] セーフティカー（サーバーが正）
   };
   room.members.push({ id: ws.playerId, name: cleanName(msg.name), ws, spectator: false });
   rooms.set(code, room);
@@ -181,7 +182,8 @@ function handleSettings(ws, room, member, msg) {
   if (typeof msg.crash === 'boolean') s.crash = msg.crash ? 1 : 0; // [v47] 旧クライアント互換
   else if (typeof msg.crash === 'number') s.crash = Math.max(0, Math.min(2, msg.crash | 0)); // [v71] 3段階
   if (isFiniteNumber(msg.jump)) s.jump = msg.jump ? 1 : 0; // [v81]
-  broadcast(room, { t: 'settings', course: s.course, mode: s.mode, ai: s.ai, aiCount: s.aiCount, level: s.level, crash: s.crash, jump: s.jump }); // [v48] [v81]
+  if (isFiniteNumber(msg.pen)) s.pen = msg.pen ? 1 : 0; // [v103]
+  broadcast(room, { t: 'settings', course: s.course, mode: s.mode, ai: s.ai, aiCount: s.aiCount, level: s.level, crash: s.crash, jump: s.jump, pen: s.pen }); // [v48] [v81] [v103]
 }
 
 // [v94] グリッド（スタート位置）の確保をサーバーが仲裁する。先着優先で、他人の枠は取れない。
@@ -206,6 +208,20 @@ function handleGridClaim(ws, room, member, msg) {
   broadcast(room, { t: 'grid', claims: room.gridClaims });
 }
 
+// [v103] セーフティカー：リタイア発生（scReq / retire）で30秒出動する。追加の scReq で延長する
+function scTrigger103(room) {
+  if (room.phase !== 'racing' || room.raceOver) return;
+  if (room.settings.pen === 0) return; // [v103] ペナルティOFFの部屋では出さない
+  if (room.scTimer) clearTimeout(room.scTimer);
+  room.scOn = true;
+  broadcast(room, { t: 'sc', on: 1, dur: 30 });
+  room.scTimer = setTimeout(() => { room.scOn = false; room.scTimer = null; broadcast(room, { t: 'sc', on: 0 }); }, 30000);
+}
+function scClear103(room) {
+  if (room.scTimer) { clearTimeout(room.scTimer); room.scTimer = null; }
+  room.scOn = false;
+}
+
 function handleStart(ws, room, member) {
   if (room.hostId !== member.id) { sendError(ws, 'レースの開始はホストのみ可能です'); return; }
   if (room.phase !== 'lobby') return;
@@ -213,6 +229,7 @@ function handleStart(ws, room, member) {
   room.finishCount = 0;
   room.firstGoal = false;
   room.raceOver = false;
+  scClear103(room); // [v103]
   // 観戦者でないメンバーが参加順（＝グリッド順）でレーサーになる
   const countDur81 = 3800 + Math.floor(Math.random() * 1200); // [v81] F1式ライト：点灯3.4秒＋ランダムな間0.4〜1.6秒
   const startAt92 = Date.now() + 1800 + countDur81; // [v92] カウント開始（startAt-countDur）を配信遅延ぶん（1.8秒）未来に置く。従来はサーバー送信時刻が起点で、遅れて届いたクライアントは点灯の途中からしか見えなかった（3灯問題の一因）
@@ -264,6 +281,8 @@ function handleState(ws, room, member, msg) {
     if (!isFiniteNumber(msg[f])) return; // 有限数でないフィールドがあれば中継しない
     out[f] = msg[f];
   }
+  if (isFiniteNumber(msg.pen)) out.pen = msg.pen; // [v103] 任意項目：無いクライアントの state はそのまま通す
+  if (isFiniteNumber(msg.dnf)) out.dnf = msg.dnf; // [v103]
   broadcast(room, out, member.id);
 }
 
@@ -300,6 +319,7 @@ function handleRetire(ws, room, member) {
   if (!racer || racer.status !== 'racing') return;
   racer.status = 'gone';
   member.spectator = true; // 観戦者化（車は消える）
+  scTrigger103(room); // [v103] リタイアが出たらセーフティカー
   broadcast(room, { t: 'gone', id: member.id, reason: 'retire' });
   broadcastRoom(room);
   checkRaceOver(room);
@@ -314,6 +334,7 @@ function handleNext(ws, room, member) {
   room.finishCount = 0;
   room.firstGoal = false;
   room.raceOver = false;
+  scClear103(room); // [v103]
   room.gridClaims = {}; // [v94] 次のレースでは選び直す
   for (const m of room.members) m.spectator = false; // 全員の状態をリセット
   broadcast(room, {
@@ -388,6 +409,7 @@ wss.on('connection', (ws) => {
       case 'hit': handleHit(ws, room, member, msg); break;
       case 'finish': handleFinish(ws, room, member); break;
       case 'retire': handleRetire(ws, room, member); break;
+      case 'scReq': scTrigger103(room); break; // [v103]
       case 'next': handleNext(ws, room, member); break;
       case 'leave': handleLeave(ws); break;
       default: break; // 未知のメッセージは無視
