@@ -186,6 +186,7 @@
   <div id="pitLamp">PIT</div>
   <div id="startLights" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:60;background:rgba(8,8,10,.85);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 16px;gap:12px;align-items:center"><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span></div>
   <div id="scBadge104" style="display:none;position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:55;background:rgba(24,20,4,.85);border:1px solid rgba(255,200,0,.6);border-radius:999px;padding:6px 16px;align-items:center;gap:9px;color:#ffd94d;font-size:13px;font-weight:700;letter-spacing:.06em"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#ffc400;box-shadow:0 0 10px 2px rgba(255,196,0,.8)"></span><span>セーフティカー中 ・ 速度制限 120km/h</span></div> <!-- [v104] -->
+  <div id="notify105" style="display:none;position:fixed;bottom:172px;left:50%;transform:translateX(-50%);z-index:56;background:rgba(10,12,16,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 18px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
   <div id="msgCenter"></div>
   <div id="wrongWay" class="hidden">⚠ 逆走しています</div> <!-- [v47] -->
   <div id="msgSub"></div>
@@ -8238,7 +8239,7 @@ function gridPlace(r,slot){
 function resetGrid(){
   hideSpectateBtn(); /* [v78] 前のレースの観戦ボタンを持ち越さない */
   clearDebris(); /* [v76] 残骸と欠けた部品を戻す */
-  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104s=document.getElementById('scBadge104'); if(_bd104s) _bd104s.style.display='none'; /* [v103] */ /* [v104] */
+  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104s=document.getElementById('scBadge104'); if(_bd104s) _bd104s.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] */ /* [v104] */ /* [v105] 前の試合の表示を全部消す */
   restoreDents(); /* [v80] 車体の凹みを戻す */
   var _gs94=gridSlotsFor94(); /* [v94] プレイヤーの選択枠を反映（未選択・オンライン時は従来どおりインデックス順） */
   racers.forEach(function(r,i){ gridPlace(r,_gs94[i]); });
@@ -8804,6 +8805,18 @@ function fmt(t){
   return m+':'+(s<10?'0':'')+s.toFixed(3);
 }
 function showMsg(t,sub){ msgEl.textContent=t||''; msgSub.textContent=sub||''; }
+var NOTIFY105={q:[],busy:false,gen:0};
+function notify105(text){ /* [v105] 画面下の小さなバナーで順番に知らせる。中央の大メッセージは使わない */
+  if(!text) return; NOTIFY105.q.push(text); if(NOTIFY105.q.length>4) NOTIFY105.q.splice(0,NOTIFY105.q.length-4);
+  if(!NOTIFY105.busy) notifyNext105();
+}
+function notifyNext105(){
+  var el=document.getElementById('notify105'); if(!el){ NOTIFY105.q.length=0; NOTIFY105.busy=false; return; }
+  var t=NOTIFY105.q.shift(); if(t==null){ NOTIFY105.busy=false; el.style.display='none'; return; }
+  NOTIFY105.busy=true; el.textContent=t; el.style.display='block';
+  var g=NOTIFY105.gen; setTimeout(function(){ if(g===NOTIFY105.gen) notifyNext105(); },3400);
+}
+function notifyClear105(){ NOTIFY105.gen++; NOTIFY105.q.length=0; NOTIFY105.busy=false; var el=document.getElementById('notify105'); if(el) el.style.display='none'; }
 
 function respawnPlayer(){
   var p=sampleAt(player.idx), n=normalAt(player.idx), t=tangentAt(player.idx);
@@ -9611,7 +9624,7 @@ function stepRoll(r,dt){ /* [v76] 剛体物理：8隅の接触をインパルス
    逆走は 6秒で DT、12秒で失格。 */
 var PEN_ON=true; try{ PEN_ON=localStorage.getItem('f1_pen')!=='0'; }catch(e){}
 var SC103={on:false,until:0,mesh:null,order:null,phase:0};
-function penReset103(r){ r._penQ=[]; r._penSecs=0; r._tlV=0; r._offT103=0; r._offStart103=null; r._owe103=null; r._wwT103=0; r._wwStage103=0; r._lastProg103=null; r._fault103=null; r._faultBy103=null; r._incBy103=null; r._incT103=-99; r._incHit103=null; r._incHitT103=-99; r._penCd103=-99; r._rejoin103=false; r._dsq103=false; }
+function penReset103(r){ r._penQ=[]; r._penSecs=0; r._tlV=0; r._offT103=0; r._offStart103=null; r._owe103=null; r._wwT103=0; r._wwStage103=0; r._lastProg103=null; r._fault103=null; r._faultBy103=null; r._faultT103=-99; r._incBy103=null; r._incT103=-99; r._incHit103=null; r._incHitT103=-99; r._penCd103=-99; r._rejoin103=false; r._dsq103=false; }
 function penHas103(r,kind){ return !!r._penQ&&r._penQ.some(function(p){ return p.kind===kind; }); }
 function penTotal103(r){ var t=r._penSecs||0; if(penHas103(r,'dt')) t+=20; if(penHas103(r,'sg')) t+=30; return t; }
 function addPenalty103(r,kind,secs,reason,force){
@@ -9619,8 +9632,7 @@ function addPenalty103(r,kind,secs,reason,force){
   if(!r._penQ) penReset103(r);
   r._penQ.push({kind:kind,secs:secs||0,reason:reason});
   if(kind==='time') r._penSecs=(r._penSecs||0)+secs;
-  if(r.isPlayer){ showMsg('ペナルティ',reason+(kind==='time'?(' +'+secs+'秒'):(kind==='dt'?'：ドライブスルー':(kind==='sg'?'：ストップゴー10秒':''))));
-    setTimeout(function(){ if(state==='race') showMsg('',''); },2600); }
+  if(r.isPlayer) notify105('ペナルティ：'+reason+(kind==='time'?(' +'+secs+'秒'):(kind==='dt'?'（ドライブスルー）':(kind==='sg'?'（ストップゴー10秒）':'')))); /* [v105] */
 }
 function penServeTime103(r){ /* ピット停止の開始時に呼ぶ：タイム系を全部消化し、停止秒数を返す */
   if(!r._penQ) return 0; var t=0;
@@ -9630,7 +9642,7 @@ function penServeTime103(r){ /* ピット停止の開始時に呼ぶ：タイム
 }
 function penServeDT103(r){ if(!penHas103(r,'dt')) return false; r._penQ=r._penQ.filter(function(p){ return p.kind!=='dt'; }); return true; }
 function tlViolation103(r){ r._tlV=(r._tlV||0)+1; var v=r._tlV;
-  if(v===3&&r.isPlayer){ showMsg('警告','コース外走行3回 — 次からペナルティ'); setTimeout(function(){ if(state==='race') showMsg('',''); },2600); }
+  if(r.isPlayer&&v<=3) notify105('コース外 '+v+'回目'+(v===3?' — 次からペナルティ':'')); /* [v105] 毎回細かく報告 */
   if(v===4) addPenalty103(r,'time',5,'コース外走行（4回目）');
   else if(v===5) addPenalty103(r,'time',10,'コース外走行（5回目）');
   else if(v>=6) addPenalty103(r,'dt',0,'コース外走行（6回目）');
@@ -9641,13 +9653,21 @@ function rcCollide103(A,B,atk,vic,impact,big){ /* [v103] collideAll から：接
   atk._incHit103=vic; atk._incHitT103=raceTime;
   if(!big&&impact>=8.5&&raceTime-(atk._penCd103==null?-99:atk._penCd103)>3){ atk._penCd103=raceTime; addPenalty103(atk,'time',5,'接触（相手をスピンさせた）'); }
 }
-function rcFaultOnDNF103(r){ /* [v103] settleWreck から：リタイアの責任を確定する。'self'=加害側、'victim'=被害側、null=レーシングインシデント */
+function rcFaultOnDNF103(r){ /* [v103] settleWreck から：大クラッシュの責任を確定する。'self'=加害側、'victim'=被害側、null=レーシングインシデント */
+  if(r._fault103&&(raceTime-(r._faultT103==null?-99:r._faultT103))<20){ /* [v105] 相手の確定時に刻まれた責任はそのまま使う（止まるのが遅れても取りこぼさない） */
+    if(r._fault103==='victim'&&r._faultBy103&&!r._faultBy103._dnf) addPenalty103(r._faultBy103,'time',10,'接触（相手をリタイアさせた）');
+    return;
+  }
   var fault=null, by=null;
   var tHit=(r._incHitT103==null?-99:r._incHitT103), tVic=(r._incT103==null?-99:r._incT103); /* [v103] 0 は正当な時刻なので || では潰さない */
-  if(r._incHit103&&raceTime-tHit<8&&tHit>=tVic) fault='self';
-  else if(r._incBy103&&raceTime-tVic<8){ fault='victim'; by=r._incBy103; }
-  r._fault103=fault; r._faultBy103=by;
-  if(fault==='victim'&&by&&!by._dnf) addPenalty103(by,'time',10,'接触（相手をリタイアさせた）');
+  if(r._incHit103&&raceTime-tHit<20&&tHit>=tVic) fault='self';
+  else if(r._incBy103&&raceTime-tVic<20){ fault='victim'; by=r._incBy103; }
+  r._fault103=fault; r._faultBy103=by; r._faultT103=raceTime;
+  if(fault==='victim'&&by){ by._fault103='self'; by._faultBy103=r; by._faultT103=raceTime; /* [v105] 相手にも刻む */
+    if(!by._dnf) addPenalty103(by,'time',10,'接触（相手をリタイアさせた）'); }
+  else if(fault==='self'){ /* [v105] 被害側にも刻む（相手がまだ転がっていても） */
+    racers.forEach(function(o){ if(o!==r&&!o._fault103&&o._incBy103===r&&(o._dnf||(o._rollT||0)>0)) { o._fault103='victim'; o._faultBy103=r; o._faultT103=raceTime; } });
+  }
 }
 
 /* ================= [v103] セーフティカーと被害者の復帰 =================
@@ -9678,7 +9698,60 @@ function showGreenLight104(){ /* [v104] 本物のグリーンライト：スタ�
   for(var i=0;i<5;i++){ var lamp=el.children[i]; if(!lamp) continue; lamp.style.background='#2bff62'; lamp.style.boxShadow='0 0 18px 4px rgba(43,255,98,.75)'; }
   setTimeout(function(){ hideLights(); },1600);
 }
+var LASTEXIT105=-99;
+function pitWaitStart105(r){ /* [v105] 被害者（と相打ち）はピットで待機し、手前の順位の車が来たら元の順位で合流する */
+  var run=racers.filter(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o); });
+  var ahead=null, behind=null, rank=1;
+  run.forEach(function(o){ if(o.progress>r.progress+0.01){ rank++; if(!ahead||o.progress<ahead.progress) ahead=o; } else if(!behind||o.progress>behind.progress) behind=o; });
+  var target=ahead||behind, mode=ahead?'behind':'ahead';
+  r._pitWait105={target:target,mode:mode,rank:rank,cross:null,moved:false};
+  r._recover105=raceTime+3; /* [v105] まずはその場で止まり、3秒後に回収されてピットへ移る */
+  r._scPit103=true;
+  if(target){ var LEN=TRACK_LEN, exitP=0.032*LEN; var k=Math.ceil((target.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=target.progress+1) cross+=LEN; r._pitWait105.cross=cross; }
+}
+function pitMoveToBox105(r){ /* [v105] 回収: 車をピットボックスへ移す */
+  var w=r._pitWait105; if(!w) return;
+  var sd=COURSES[courseIdx].pitSide, c0=sampleAt(0), n0=normalAt(0), t0=tangentAt(0);
+  var lat=sd*(halfAtIdx(0)+8.5);
+  r.pos.set(c0.x+n0.x*lat, c0.y, c0.z+n0.z*lat); r.idx=0; r._hIdx=0; r.heading=Math.atan2(t0.x,t0.z); r.vel.set(0,0,0);
+  if(!r.isPlayer){ r.aiT=0; r._off=lat; r._aiSpeed=0; }
+  w.moved=true;
+  if(r.isPlayer) notify105('ピットで待機中 — '+(w.target?('手前の車（'+(w.target.isPlayer?'YOU':(w.target.name||'AI'))+'）が来たら出発します'):'まもなく出発します'));
+}
+function pitWaitRelease105(r){
+  var w=r._pitWait105; if(!w) return; r._pitWait105=null; LASTEXIT105=raceTime;
+  repairCarVisual104(r); /* [v105] 待機中に修理し、出発時は完全復旧した姿で出す */
+  var sd=COURSES[courseIdx].pitSide, LEN=TRACK_LEN;
+  var exitIdx=Math.floor(0.032*SAMPLES)%SAMPLES, c=sampleAt(exitIdx), n=normalAt(exitIdx), t=tangentAt(exitIdx);
+  var lat=sd*(halfAtIdx(exitIdx)-1.0);
+  r.pos.set(c.x+n.x*lat, c.y, c.z+n.z*lat); r.idx=exitIdx; r._hIdx=exitIdx; r.heading=Math.atan2(t.x,t.z);
+  var base=w.target?w.target.progress:r.progress;
+  var lapBase=Math.round((base-0.032*LEN)/LEN), prog=lapBase*LEN+0.032*LEN;
+  r._dnf=false; r.finished=false; r._rejoin103=false; r._scPit103=false; r._fault103=null; r._faultBy103=null; /* [v105] */
+  if(r.isPlayer){ player.distAlong=prog; player.lap=lapBase+1; player.vel.set(t.x*25,0,t.z*25); notify105('出発 — 元の順位に戻ります'); }
+  else { r.aiT=0.032; r.lap=lapBase+1; r.distAlong=prog; r.progress=prog; r._aiSpeed=25; r.aiOffset=0; r._off=lat; r.vel.set(t.x*25,0,t.z*25); }
+  if(SC103.on&&SC103.order&&w.target){ var oi=SC103.order.indexOf(w.target); if(oi>=0&&SC103.order.indexOf(r)<0) SC103.order.splice(w.mode==='behind'?oi+1:oi,0,r); }
+}
+function pitWaitStep105(dt){ /* [v105] 待機中の車の解放判定（手前の車がピット出口を過ぎたら出す） */
+  if(state!=='race'&&state!=='winrun') return;
+  for(var i=0;i<racers.length;i++){ var r=racers[i], w=r._pitWait105; if(!w) continue;
+    if(!w.moved){ if(raceTime>=(r._recover105||0)) pitMoveToBox105(r); else continue; }
+    var T=w.target;
+    if(!T||T.finished||T._pitWait105||!inRace(T)){ /* 目標が使えなくなったら元の順位の一つ前の車を取り直す */
+      var run=racers.filter(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o)&&!o._pitWait105; });
+      run.sort(function(a,b){ return b.progress-a.progress; });
+      T=(w.rank>=2?run[w.rank-2]:run[0])||run[run.length-1]||null;
+      w.target=T; w.mode=(w.rank>=2||!T||run.indexOf(T)===w.rank-2)?'behind':'ahead';
+      if(T){ var LEN=TRACK_LEN, exitP=0.032*LEN; var k=Math.ceil((T.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=T.progress+1) cross+=LEN; w.cross=cross; }
+    }
+    if(!T){ pitWaitRelease105(r); continue; }
+    if(raceTime-LASTEXIT105<2.5) continue; /* 合流地点での重なり防止 */
+    if(w.mode==='behind'&&T.progress>=w.cross+15) pitWaitRelease105(r);
+    else if(w.mode==='ahead'&&T.progress>=w.cross-18) pitWaitRelease105(r);
+  }
+}
 function repairRejoin103(r){ /* [v103] 修復して最後尾（最遅の走行車の15m後ろ）から再参加 */
+  r._fault103=null; r._faultBy103=null; /* [v105] */
   repairCarVisual104(r); /* [v104] 欠けた部品も含めて完全修復 */
   var u=r.mesh?r.mesh.userData:null;
   if(u){ if(u._dented){ u.bodyGeo=u._baseGeo; u.bodyLowGeo=u._baseLow; if(u.bodyMesh) u.bodyMesh.geometry=u._baseGeo; if(u._dentGeo) u._dentGeo.dispose(); if(u._dentLow) u._dentLow.dispose(); u._dentGeo=null; u._dentLow=null; u._dented=false; }
@@ -9690,7 +9763,7 @@ function repairRejoin103(r){ /* [v103] 修復して最後尾（最遅の走行�
   var c=sampleAt(idx), t=tangentAt(idx);
   r.pos.set(c.x,c.y,c.z); r._hIdx=idx; r.idx=idx; r.heading=Math.atan2(t.x,t.z);
   r._dnf=false; r.finished=false; r._rejoin103=false;
-  if(r.isPlayer){ player.distAlong=tp; player.vel.set(t.x*30,0,t.z*30); showMsg('再開','修復完了 — 最後尾からレースに復帰'); setTimeout(function(){ if(state==='race') showMsg('',''); },2400); }
+  if(r.isPlayer){ player.distAlong=tp; player.vel.set(t.x*30,0,t.z*30); notify105('修復完了 — 最後尾からレースに復帰'); } /* [v105] */
   else { r.aiT=frac; r.lap=Math.floor(tp/TRACK_LEN)+1; r.distAlong=tp; r.progress=tp; r._aiSpeed=30; r.vel.set(t.x*30,0,t.z*30); }
   if(SC103.on&&SC103.order&&SC103.order.indexOf(r)<0) SC103.order.push(r);
 }
@@ -9707,12 +9780,13 @@ function scDeploy103(){
   if(!SC103.mesh) SC103.mesh=scBuildMesh103();
   SC103.mesh.visible=true;
   if(lead){ var li=(lead._hIdx!==undefined?lead._hIdx:(lead.idx||0)); SC103.idxF=(li+Math.round(120/(TRACK_LEN/SAMPLES)))%SAMPLES; }
-  /* [v104] 中央の大メッセージは廃止：小さなバッジ（scBadge104）で知らせる */
+  notify105('セーフティカー出動 — 追い越し禁止・速度制限 120km/h'); /* [v105] バッジ＋下部バナーで知らせる */
 }
 function scEnd103(){
   SC103.on=false; SC103.order=null; /* [v104] 修復待ちは scStep103 冒頭で処理し続けるので消さない */
   if(SC103.mesh) SC103.mesh.visible=false;
   showGreenLight104(); /* [v104] 文字ではなく本物のグリーンライトで再開を知らせる */
+  notify105('レース再開'); /* [v105] */
 }
 function rcOnDNF103(r,cause){ /* [v104] 大クラッシュ後の処理：全車復帰が前提。SC はペナルティONのときだけ出る */
   if(r._rejoin103){ SC103.pendingRepair=SC103.pendingRepair||[]; if(SC103.pendingRepair.indexOf(r)<0) SC103.pendingRepair.push(r); SC103.repairAt=raceTime+3; }
@@ -9748,7 +9822,7 @@ function scStep103(dt){
       if(r._inPit||r._pitting||r._pitAuto||r._pitStop) r._scPit103=true;
       if(r._scPit103||r._scOwe103) continue;
       for(var j=i-1;j>=0;j--){ var a=ord[j]; if(!a||a._dnf||a.finished||a._scPit103) continue;
-        if(r.progress>a.progress+2){ r._scOwe103={to:a,until:raceTime+5}; if(r.isPlayer) showMsg('セーフティカー中の追い越し','5秒以内に順位を戻してください'); }
+        if(r.progress>a.progress+2){ r._scOwe103={to:a,until:raceTime+5}; if(r.isPlayer) notify105('セーフティカー中の追い越し — 5秒以内に順位を戻してください'); } /* [v105] */
         break; } }
     for(var k2=0;k2<ord.length;k2++){ var r2=ord[k2]; if(!r2||!r2._scOwe103) continue; var o2=r2._scOwe103.to;
       if(!o2||o2._dnf||o2.finished||o2.progress>r2.progress+0.5){ r2._scOwe103=null; }
@@ -9767,12 +9841,11 @@ function rcSweep103(dt){ /* [v103] コース外・順位返し・逆走の毎フ
     var dprog=r.progress-r._lastProg103; r._lastProg103=r.progress;
     if(PEN_ON&&spd>4&&dprog<-0.02) r._wwT103=(r._wwT103||0)+dt; else r._wwT103=Math.max(0,(r._wwT103||0)-dt*2);
     if(PEN_ON&&(r._wwT103||0)>=6&&(r._wwStage103||0)===0){ r._wwStage103=1; addPenalty103(r,'dt',0,'逆走'); }
-    if(PEN_ON&&(r._wwT103||0)>=12&&(r._wwStage103||0)===1){ r._wwStage103=2; addPenalty103(r,'sg',0,'逆走'); /* [v104] 失格は廃止しストップゴーにする */
-      if(r.isPlayer) showMsg('ストップゴー','逆走が長すぎます — ピットで10秒停止'); }
+    if(PEN_ON&&(r._wwT103||0)>=12&&(r._wwStage103||0)===1){ r._wwStage103=2; addPenalty103(r,'sg',0,'逆走'); /* [v104] 失格は廃止しストップゴーにする（通知は addPenalty103 側） */ }
     if((r._wwT103||0)<=0&&(r._wwStage103||0)!==0) r._wwStage103=0; /* [v104] 正しく走れば段階をリセット */
     /* --- 順位返し（コース外で抜いた分） --- */
     if(r._owe103){ var o=r._owe103.to;
-      if(!o||o._dnf||o.finished||o.progress>r.progress+0.5){ r._owe103=null; if(r.isPlayer) showMsg('順位を戻した','ペナルティなし'); }
+      if(!o||o._dnf||o.finished||o.progress>r.progress+0.5){ r._owe103=null; if(r.isPlayer) notify105('順位を戻しました — ペナルティなし'); } /* [v105] */
       else if(raceTime>r._owe103.until){ r._owe103=null; addPenalty103(r,'time',5,'コース外で順位を上げた'); }
       else if(!r.isPlayer){ var os=o.isPlayer?Math.hypot(o.vel.x,o.vel.z):(o._aiSpeed||0); r._cap=Math.min(r._cap||999,Math.max(4,os*0.94)); }
     }
@@ -9789,7 +9862,7 @@ function rcSweep103(dt){ /* [v103] コース外・順位返し・逆走の毎フ
       r._offT103=(r._offT103||0)+dt;
     } else if(r._offStart103){ var st=r._offStart103; r._offStart103=null; var dur=raceTime-st.t, passed=null;
       racers.forEach(function(o){ if(o!==r&&!o._dnf&&!o.finished&&st.ahead[o._rcid103]!=null&&st.ahead[o._rcid103]>st.prog&&o.progress<r.progress) passed=o; });
-      if(passed){ r._owe103={to:passed,until:raceTime+5}; if(r.isPlayer){ showMsg('コース外で順位を上げた','5秒以内に順位を戻せばペナルティなし'); } }
+      if(passed){ r._owe103={to:passed,until:raceTime+5}; if(r.isPlayer) notify105('コース外で順位を上げた — 5秒以内に順位を戻せばペナルティなし'); } /* [v105] */
       else if(dur>=1.2) tlViolation103(r);
     }
   }
@@ -9802,9 +9875,14 @@ function settleWreck(r){
   r.vel.set(0,0,0);
   rcFaultOnDNF103(r); /* [v103] 責任を確定（加害側には +10秒のペナルティ） */
   r._dnf=true;
-  /* [v104] リタイアは廃止：加害側も含めて全車が修復して最後尾から復帰する */
-  r._rejoin103=true; r._aiSpeed=0;
-  if(r.isPlayer) showMsg('大クラッシュ','修復して最後尾から再開します');
+  r._aiSpeed=0;
+  if(r._fault103!=='self'){ /* [v105] 被害者と相打ちはピットで待機し、元の順位で合流する */
+    pitWaitStart105(r);
+    if(r.isPlayer) notify105('大クラッシュ — ピットで修理して元の順位に戻ります');
+  } else { /* [v104] 加害側は修復して最後尾から復帰する */
+    r._rejoin103=true;
+    if(r.isPlayer) notify105('大クラッシュ — 修復して最後尾から再開します');
+  }
   rcOnDNF103(r,'crash');
 }
 function dynAll(dt){
@@ -9955,8 +10033,8 @@ function collideAll(dt){
     if(_sd2*COURSES[courseIdx].pitSide>halfAtIdx(player.idx)+0.5&&Math.abs(_vf2)<0.7){ /* [v47] */
       player._pitT=(player._pitT||0)+dt;
       if(player._pitT>0.15){ player._pitT=0; var _sv103=penServeTime103(player); /* [v103] タイム系ペナルティは停止して消化（消化中はタイヤ作業なし＝停止時間が延びる） */
-        if(_sv103===0&&penServeDT103(player)){ player._pitDone=true; showMsg('ドライブスルー消化','ピットレーンを通過した'); setTimeout(function(){ if(state==='race') showMsg('',''); },1800); }
-        else { player._pitStop=true; player._pitTimer=2.4+_sv103; showPitBox(true); updatePitBox(player._pitTimer); if(_sv103>0) showMsg('ペナルティ消化中','先に '+_sv103+'秒停止してからタイヤ交換'); } }
+        if(_sv103===0&&penServeDT103(player)){ player._pitDone=true; notify105('ドライブスルーを消化しました'); } /* [v105] */
+        else { player._pitStop=true; player._pitTimer=2.4+_sv103; showPitBox(true); updatePitBox(player._pitTimer); if(_sv103>0) notify105('ペナルティ消化中 — 先に '+_sv103+'秒停止してからタイヤ交換'); } } /* [v105] */
     } else player._pitT=0;
   }
   if(Math.abs(_pf2)>0.04) player._pitDone=false; /* [v48] 区間短縮に合わせる */
@@ -10519,6 +10597,7 @@ function frame(now){
       if(inRun()) cpSweep83(dt); /* [v83] チェックポイント通過時刻の記録 */
       if(inRun()) rcSweep103(dt); /* [v103] レースコントロール判定 */
       scStep103(dt); /* [v103] セーフティカー */
+      pitWaitStep105(dt); /* [v105] ピット待機の解放判定 */
       updateCamera(dt);
     }
     // [v5] 雲をゆっくり流す（プレイヤーの周囲に留まるようラップさせる）
@@ -10593,7 +10672,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v104'; /* [v95] */
+var GAME_VERSION='v105'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
@@ -10741,7 +10820,7 @@ function netOnStart(m){
   player._slot=NET.mySlot; player._placeOrd=null; player._netTime=null; player._dnf=false; player._netOff=false; player._pitAuto=null; player._pitSdP=null; player._pitBlock=false; player._wasInPit=false; player._pitEntry92=false; player._pitSdPrev92=null; /* [v92] */ /* [v49] */
   player.name=netMyName();
   clearDebris(); restoreDents(); /* [v91] 開始の自己完結性：前レース（ソロ含む）の損傷・残骸はここで必ず戻す。従来は netToLobby の resetGrid 任せで、経路によっては壊れたまま次のレースが始まった */
-  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104n=document.getElementById('scBadge104'); if(_bd104n) _bd104n.style.display='none'; /* [v103] オンライン開始時も同じリセット（SCカーの残留防止） */ /* [v104] */
+  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104n=document.getElementById('scBadge104'); if(_bd104n) _bd104n.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] オンライン開始時も同じリセット（SCカーの残留防止） */ /* [v104] */ /* [v105] */
   racers.forEach(function(r){ gridPlace(r,r._slot||0); });
   racers.forEach(function(r){ r._gridX=r.pos.x; r._gridZ=r.pos.z; r._jumped=false; r._pen5=false; r._cpTimes=null; r._cpLast=-1; r._cpProg=undefined; }); /* [v91] フライング判定の基準は自分のスロット位置で取り直す。従来は resetGrid（インデックス順配置）の基準のまま再配置だけ行うため、ゲストは基準が横に5.2mずれて、無入力でもカウント開始直後にフライング判定になっていた */
   var aiComps91=['H','S','M','S'];
