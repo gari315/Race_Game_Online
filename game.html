@@ -5284,7 +5284,8 @@ function setTrackData(def){ // [v4] 選択コースの中心線・サンプル�
 }
 setTrackData(COURSES[courseIdx]);
 /* [v40] レースモードとタイヤ（摩耗・表面温度・コンパウンド） */
-var MODES=[{n:'本格派',laps:8,wear:true},{n:'タイヤ消費なし',laps:8,wear:false},{n:'短時間',laps:3,wear:true},{n:'お手軽',laps:3,wear:false}];
+var MODES=[{n:'本格派',km:45,wear:true},{n:'タイヤ消費なし',km:45,wear:false},{n:'短時間',km:17.5,wear:true},{n:'お手軽',km:17.5,wear:false}]; /* [v106] 周回数ではなく距離（km）で決める。本人の決定 2026-12-04 */
+function lapsForMode106(){ var L=(typeof TRACK_LEN==='number'&&TRACK_LEN>0)?TRACK_LEN:5807; return Math.max(1,Math.round(MODES[raceMode].km*1000/L)); } /* [v106] コースごとに周回数を自動計算 */
 var raceMode=0;
 try{ var _md=parseInt(localStorage.getItem('f1_mode'),10); if(_md>=0&&_md<4) raceMode=_md; }catch(e){}
 var tireWearOn=MODES[raceMode].wear;
@@ -5312,7 +5313,7 @@ function tireStep(t,dt,load,speed){
   t.temp=Math.max(30,Math.min(135,t.temp+(heatIn-coolOut)*dt));
 }
 function applyMode(m){
-  raceMode=m; TOTAL_LAPS=MODES[m].laps; tireWearOn=MODES[m].wear;
+  raceMode=m; TOTAL_LAPS=lapsForMode106(); tireWearOn=MODES[m].wear; /* [v106] */
   try{ localStorage.setItem('f1_mode',m); }catch(e){}
   buildModeSeg();
 }
@@ -7540,6 +7541,7 @@ function loadCourse(i){
   courseIdx=i;
   try{ localStorage.setItem('f1_course',i); }catch(e){}
   setTrackData(COURSES[i]);
+  TOTAL_LAPS=lapsForMode106(); /* [v106] コースが変わったら距離→周回数を計算し直す（オンラインの laps 上書きは netOnStart が後から行う） */
   shapeGround(); /* [v49] */ /* [v38] */
   if(trackGroup){ scene.remove(trackGroup); trackGroup.traverse(function(o){ if(o.geometry) o.geometry.dispose(); }); }
   buildTrackScene();
@@ -8243,7 +8245,7 @@ function resetGrid(){
   restoreDents(); /* [v80] 車体の凹みを戻す */
   var _gs94=gridSlotsFor94(); /* [v94] プレイヤーの選択枠を反映（未選択・オンライン時は従来どおりインデックス順） */
   racers.forEach(function(r,i){ gridPlace(r,_gs94[i]); });
-  racers.forEach(function(r){ r._gridX=r.pos.x; r._gridZ=r.pos.z; r._jumped=false; r._pen5=false; r._cpTimes=null; r._cpLast=-1; r._cpProg=undefined; r._settleT=0; r._stuck88=0; r._midT=0; }); /* [v81] グリッド位置（フライング判定）とフラグ初期化 [v83] チェックポイント記録も初期化 */
+  racers.forEach(function(r){ r._gridX=r.pos.x; r._gridZ=r.pos.z; r._jumped=false; r._pen5=false; r._cpTimes=null; r._cpLast=-1; r._cpProg=undefined; r._settleT=0; r._stuck88=0; r._midT=0; r._pitWait105=null; r._recover105=0; r._scPit103=false; }); /* [v106] 前のレースのピット待機・牽引状態を持ち越さない */ /* [v81] グリッド位置（フライング判定）とフラグ初期化 [v83] チェックポイント記録も初期化 */
   hideLights(); /* [v81] */
   player.lapStart=0; player.lastLap=0; player.bestLap=0;
   /* [v40] タイヤとピット状態のリセット */
@@ -8299,7 +8301,7 @@ function renderGridPickSolo94(){
     });
     card.appendChild(_gp94El);
   }
-  var act=Math.min(racers.length, aiCount+1);
+  var act=Math.min(racers.length, ((typeof aiCount==='number'&&aiCount>=0)?aiCount:4)+1); /* [v106] 起動直後は aiCount 未初期化のことがあるので防御する */
   if(gridPick94>=act) gridPick94=-1;
   var html='<div style="font-size:13px;font-weight:700;margin-bottom:6px">スタート位置 <span style="font-weight:400;opacity:.8">'
     +(gridPick94<0?'（自動：1番グリッド）':'（'+(gridPick94+1)+'番グリッド）')+'</span></div>';
@@ -8626,6 +8628,7 @@ function goFull(){try{var d=document.documentElement;if(!document.fullscreenElem
 var LV_N=['ビギナー','ノーマル','ハード','エキスパート','チャンピオン','適応'],LV_M=[1,1.04,1.08,1.12,1.16,1],LV_CF=[0.93,0.97,1.0,1.03,1.06,1],LV_C=[1.9,1.6,1.35,1.15,1.0,1.15]; /* [v48] 6番目「適応」はプレイヤーに合わせてくるモード（倍率は updateAI 内で動的に決まる） */
 var aiLevel=0,camMode=0;try{aiLevel=Math.max(0,Math.min(5,+localStorage.getItem('f1_lv')||0));camMode=Math.max(0,Math.min(2,+localStorage.getItem('f1_cam')||0));}catch(e){}
 var aiCount=4; try{ var _acv=localStorage.getItem('f1_aicount'); if(_acv!=null) aiCount=Math.max(0,Math.min(8,+_acv||0)); }catch(e){} /* [v48] AI台数 0〜8（既定4） */
+try{ renderGridPickSolo94(); }catch(e){} /* [v106] aiCount が確定したここで配置図を描き直す（初回タイトルでも枠が出るように） */
 function buildSegs(){document.querySelectorAll('.lvSeg').forEach(function(sg){sg.innerHTML='';LV_N.forEach(function(n,i){var b=document.createElement('button');b.textContent=n;b.className=i===aiLevel?'on':'';b.addEventListener('click',function(){aiLevel=i;try{localStorage.setItem('f1_lv',i);}catch(e){}buildSegs();});sg.appendChild(b);});});}
 buildSegs();
 
@@ -8669,14 +8672,14 @@ function buildModeSeg(){ /* [v40] */
   sg.innerHTML='';
   MODES.forEach(function(m,i){
     var b=document.createElement('button');
-    b.innerHTML=m.n+'<br><span style="font-size:10px;opacity:.85">'+m.laps+'周・'+(m.wear?'タイヤ消費あり':'消費なし')+'</span>';
+    b.innerHTML=m.n+'<br><span style="font-size:10px;opacity:.85">'+m.km+'km・'+(m.wear?'タイヤ消費あり':'消費なし')+'</span>'; /* [v106] */
     b.style.lineHeight='1.35';
     b.className=i===raceMode?'on':'';
     b.addEventListener('click',function(){ applyMode(i); });
     sg.appendChild(b);
   });
   var ts=document.getElementById('titleSub');
-  if(ts) ts.textContent=MODES[raceMode].laps+' LAPS / '+(aiCount+1)+' CARS ・ '+MODES[raceMode].n; /* [v48] 台数表示はAI台数に連動 */
+  if(ts) ts.textContent=MODES[raceMode].km+'km / '+lapsForMode106()+' LAPS / '+(aiCount+1)+' CARS ・ '+MODES[raceMode].n; /* [v106] 距離と、このコースでの周回数を表示 */
 }
 function buildTireSeg(){ /* [v40] */
   var sgs=[document.getElementById('tireSeg'),document.getElementById('netTireSeg')].filter(function(x){return !!x;}); if(!sgs.length) return; /* [v55] タイトルとロビー（各自の開始タイヤ）で共用 */
@@ -8790,7 +8793,7 @@ window.addEventListener('keydown',function(e){
 window.addEventListener('keyup',function(e){ if(KEYMAP[e.code]){ input[KEYMAP[e.code]]=false; e.preventDefault(); } });
 
 /* ============================== GAME STATE ============================== */
-var TOTAL_LAPS=MODES[raceMode].laps; /* [v40] モード連動 */
+var TOTAL_LAPS=8; /* [v40] モード連動 [v106] 初期値。実際は loadCourse/applyMode が km から計算する */
 var state='title'; // title | count | race | winrun [v3] ゴール後は finish 全停止ではなく winrun（ウイニングラン）へ
 function inRun(){ return state==='race'||state==='winrun'; } // [v3] 走行系の処理はレース中とウイニングラン中で共通
 var raceTime=0, countT=0, countStep=-1, countDur=2.7; /* [v81] 消灯までの秒数（ソロは開始時にランダム決定、オンラインはサーバーが決めて共有） */
@@ -9699,55 +9702,135 @@ function showGreenLight104(){ /* [v104] 本物のグリーンライト：スタ�
   setTimeout(function(){ hideLights(); },1600);
 }
 var LASTEXIT105=-99;
-function pitWaitStart105(r){ /* [v105] 被害者（と相打ち）はピットで待機し、手前の順位の車が来たら元の順位で合流する */
+function pitSlotFrac106(k){ return -(0.006 + k*9.5/TRACK_LEN); } /* [v106] ピット待機の車別スロット（被らないよう1台ずつ奥へ） */
+function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は「運ばれてピットへ→待機→走って出発」で復帰する。被害者は元の順位へ、加害側も同じ流れ（本人の決定） */
+  var LEN0=TRACK_LEN;
+  var towStart=r.progress||0;
+  { /* [v106] progress は横転中に更新されず止まった位置とずれるので、全車とも位置（idx）から運び始めの progress を求める */
+    var tsP=Math.floor(towStart/LEN0)*LEN0 + (r.idx/SAMPLES)*LEN0;
+    if(tsP<towStart-LEN0/2) tsP+=LEN0; else if(tsP>towStart+LEN0/2) tsP-=LEN0;
+    towStart=tsP;
+  }
   var run=racers.filter(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o); });
   var ahead=null, behind=null, rank=1;
-  run.forEach(function(o){ if(o.progress>r.progress+0.01){ rank++; if(!ahead||o.progress<ahead.progress) ahead=o; } else if(!behind||o.progress>behind.progress) behind=o; });
-  var target=ahead||behind, mode=ahead?'behind':'ahead';
-  r._pitWait105={target:target,mode:mode,rank:rank,cross:null,moved:false};
-  r._recover105=raceTime+3; /* [v105] まずはその場で止まり、3秒後に回収されてピットへ移る */
+  run.forEach(function(o){ if(o.progress>towStart+0.01){ rank++; if(!ahead||o.progress<ahead.progress) ahead=o; } else if(!behind||o.progress>behind.progress) behind=o; });
+  var target=isFault?null:(ahead||behind), mode=ahead?'behind':'ahead';
+  var slot=0; racers.forEach(function(o){ if(o._pitWait105) slot++; });
+  var LEN=TRACK_LEN, sf=pitSlotFrac106(slot);
+  var frac0=((towStart/LEN)%1+1)%1;
+  var delta=(((sf-frac0)%1)+1)%1*LEN;
+  var idxS=Math.floor(frac0*SAMPLES)%SAMPLES, cS=sampleAt(idxS), nS=normalAt(idxS);
+  var startLat=(r.pos.x-cS.x)*nS.x+(r.pos.z-cS.z)*nS.z; /* [v106] 止まった位置の横オフセット。運び始めはここから滑らかに端へ寄せる */
+  var w={target:target,mode:mode,rank:rank,cross:null,phase:'tow',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
+  r._pitWait105=w;
   r._scPit103=true;
-  if(target){ var LEN=TRACK_LEN, exitP=0.032*LEN; var k=Math.ceil((target.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=target.progress+1) cross+=LEN; r._pitWait105.cross=cross; }
+  if(target){ var exitP=0.032*LEN; var k=Math.ceil((target.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=target.progress+1) cross+=LEN; w.cross=cross; }
 }
-function pitMoveToBox105(r){ /* [v105] 回収: 車をピットボックスへ移す */
-  var w=r._pitWait105; if(!w) return;
-  var sd=COURSES[courseIdx].pitSide, c0=sampleAt(0), n0=normalAt(0), t0=tangentAt(0);
-  var lat=sd*(halfAtIdx(0)+8.5);
-  r.pos.set(c0.x+n0.x*lat, c0.y, c0.z+n0.z*lat); r.idx=0; r._hIdx=0; r.heading=Math.atan2(t0.x,t0.z); r.vel.set(0,0,0);
-  if(!r.isPlayer){ r.aiT=0; r._off=lat; r._aiSpeed=0; }
-  w.moved=true;
-  if(r.isPlayer) notify105('ピットで待機中 — '+(w.target?('手前の車（'+(w.target.isPlayer?'YOU':(w.target.name||'AI'))+'）が来たら出発します'):'まもなく出発します'));
+function pitPlaceAt106(r, prog, lat){ /* [v106] 累積 progress の位置（スプライン＋横オフセット）に車を置く */
+  var LEN=TRACK_LEN, fr=((prog/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
+  var c=sampleAt(idx), n=normalAt(idx), t=tangentAt(idx);
+  r.pos.set(c.x+n.x*lat, c.y, c.z+n.z*lat); r.idx=idx; r._hIdx=idx; r.heading=Math.atan2(t.x,t.z);
+  return t;
 }
-function pitWaitRelease105(r){
-  var w=r._pitWait105; if(!w) return; r._pitWait105=null; LASTEXIT105=raceTime;
-  repairCarVisual104(r); /* [v105] 待機中に修理し、出発時は完全復旧した姿で出す */
-  var sd=COURSES[courseIdx].pitSide, LEN=TRACK_LEN;
-  var exitIdx=Math.floor(0.032*SAMPLES)%SAMPLES, c=sampleAt(exitIdx), n=normalAt(exitIdx), t=tangentAt(exitIdx);
-  var lat=sd*(halfAtIdx(exitIdx)-1.0);
-  r.pos.set(c.x+n.x*lat, c.y, c.z+n.z*lat); r.idx=exitIdx; r._hIdx=exitIdx; r.heading=Math.atan2(t.x,t.z);
-  var base=w.target?w.target.progress:r.progress;
-  var lapBase=Math.round((base-0.032*LEN)/LEN), prog=lapBase*LEN+0.032*LEN;
-  r._dnf=false; r.finished=false; r._rejoin103=false; r._scPit103=false; r._fault103=null; r._faultBy103=null; /* [v105] */
-  if(r.isPlayer){ player.distAlong=prog; player.lap=lapBase+1; player.vel.set(t.x*25,0,t.z*25); notify105('出発 — 元の順位に戻ります'); }
-  else { r.aiT=0.032; r.lap=lapBase+1; r.distAlong=prog; r.progress=prog; r._aiSpeed=25; r.aiOffset=0; r._off=lat; r.vel.set(t.x*25,0,t.z*25); }
-  if(SC103.on&&SC103.order&&w.target){ var oi=SC103.order.indexOf(w.target); if(oi>=0&&SC103.order.indexOf(r)<0) SC103.order.splice(w.mode==='behind'?oi+1:oi,0,r); }
+function pitTowStep106(r, w, dt){ /* [v106] 運ばれていく経過：コースの端を進み、ピット入口からレーンに入って自分のスロットへ */
+  var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
+  var cap=w.boxProg;
+  racers.forEach(function(o){ if(o!==r&&o._pitWait105){ var op=(o._pitWait105.phase==='tow')?o._pitWait105.towProg:o._pitWait105.boxProg; if(op>w.towProg&&op-8<cap) cap=Math.min(cap,op-8); } }); /* 前の待機車に追いついて被らない */
+  w.towProg=Math.min(w.towProg+30*dt, cap);
+  var remain=w.boxProg-w.towProg;
+  var fr=((w.towProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
+  var dTow=w.towProg-w.towStartProg;
+  var sbLat=Math.min(1, Math.max(0,dTow/15)); /* [v106] 横位置は先に（15mで）寄せ切る。倒れたまま引きずって内側へ入れる */
+  var sbPose=Math.min(1, Math.max(0,dTow/45)); /* [v106] 向きは遅れて（45mで）コース方向へ。立て直すのは内側に入ってから */
+  var fenceD106=fenceOff85(idx, sd); /* [v106] フェンスの内側を運ぶ。向きを戻している間は角の振れ幅（最大約2.6m）を見込んで余裕を取る */
+  var margin106=2.63-0.88*sbPose;
+  var edgeMag=Math.min(halfAtIdx(idx)+2.5, fenceD106-margin106); if(edgeMag<halfAtIdx(idx)-1.5) edgeMag=halfAtIdx(idx)-1.5;
+  var edge=sd*edgeMag, lane=sd*(halfAtIdx(idx)+8.5);
+  var bl=remain>130?0:(1-remain/130);
+  var latTow=edge+(lane-edge)*bl;
+  latTow=w.startLat+(latTow-w.startLat)*sbLat;
+  var tTow0=tangentAt(idx), tangH=Math.atan2(tTow0.x,tTow0.z);
+  var dhB=tangH-w.startHeading; while(dhB>Math.PI)dhB-=2*Math.PI; while(dhB<-Math.PI)dhB+=2*Math.PI;
+  var newH=w.startHeading+dhB*sbPose;
+  if(bl<1){ /* [v106] 今の姿勢で角がフェンスを突かないよう横位置を締める（ピットレーンへ寄る区間は除く） */
+    var dhA=newH-tangH;
+    var extA=Math.abs(Math.cos(dhA))*1.02+Math.abs(Math.sin(dhA))*2.32+0.55*(1-sbPose);
+    var allowA=fenceD106-extA-0.05, limA=allowA+(Math.abs(latTow)-allowA)*bl;
+    if(Math.abs(latTow)>limA) latTow=(latTow>0?1:-1)*Math.max(0,limA);
+  }
+  var tTow=pitPlaceAt106(r, w.towProg, latTow);
+  if(sbPose<1) r.heading=newH;
+  r._z=(r._z||0)+(0.35-(r._z||0))*Math.min(1,dt*3); /* 少し浮かせて運ぶ */
+  var poseK=Math.min(1,dt*2)*sbPose; /* [v106] 姿勢の立て直しも運んだ距離で滑らかに。静止した姿勢を拾った瞬間に動かさない（特に上下逆の車を0へ寄せると傾きが増える） */
+  r._roll=(r._roll||0)*(1-poseK); r._pitch=(r._pitch||0)*(1-poseK);
+  r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=fr; r._off=latTow; r._aiSpeed=0; }
+  if(remain<=0.05){
+    var sidx=Math.floor((((pitSlotFrac106(w.slot)%1)+1)%1)*SAMPLES)%SAMPLES;
+    pitPlaceAt106(r, w.boxProg, sd*(halfAtIdx(sidx)+8.5));
+    r._z=0; w.phase='box';
+    repairCarVisual104(r); /* ピットで修理する */
+    if(r.isPlayer) notify105(w.fault?'ピットに到着 — 修理完了、まもなく出発します':'ピットに到着 — 修理完了。手前の車が来たら出発します');
+  }
 }
-function pitWaitStep105(dt){ /* [v105] 待機中の車の解放判定（手前の車がピット出口を過ぎたら出す） */
+function pitExitStart106(r, w){ /* [v106] ピットから走って出発する */
+  w.phase='exit'; w.exProg=w.boxProg; w.exSpd=0;
+  var LEN=TRACK_LEN, lapEnd=(Math.floor(w.boxProg/LEN)+1)*LEN;
+  w.holdProg=lapEnd+0.026*LEN; w.endProg=lapEnd+0.045*LEN;
+  if(r.isPlayer) notify105('ピットを出発します');
+}
+function pitExitStep106(r, w, dt){ /* [v106] ピットレーンを走って合流する（手前の車がまだ来ていなければ出口で待つ） */
+  var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide, T=w.target;
+  var holdIt=(!w.fault&&w.mode==='behind'&&T&&T.progress<w.cross+2);
+  var want=30;
+  if(holdIt&&w.exProg<w.holdProg) want=Math.min(want, Math.max(0,(w.holdProg-w.exProg)*1.1)); /* 出口で止まれるよう減速 */
+  if(w.exSpd<want) w.exSpd=Math.min(want, w.exSpd+14*dt); else w.exSpd=Math.max(want, w.exSpd-22*dt);
+  if(holdIt&&w.exProg>=w.holdProg-0.05){ w.exProg=w.holdProg; w.exSpd=0; } /* 出口で待機 */
+  else w.exProg+=w.exSpd*dt;
+  var u=w.exProg-(Math.floor(w.boxProg/LEN)+1)*LEN; /* スタートラインを越えてからの距離（負なら手前） */
+  var idx=Math.floor((((w.exProg/LEN)%1+1)%1)*SAMPLES)%SAMPLES;
+  var lane=sd*(halfAtIdx(idx)+8.5), track=sd*(halfAtIdx(idx)-1.0);
+  var bl=(u<0.016*LEN)?0:Math.min(1,(u-0.016*LEN)/(0.026*LEN));
+  var lat=lane+(track-lane)*bl;
+  var t=pitPlaceAt106(r, w.exProg, lat);
+  r.vel.set(t.x*w.exSpd,0,t.z*w.exSpd);
+  if(!r.isPlayer){ r.aiT=((w.exProg/LEN)%1+1)%1; r._off=lat; r._aiSpeed=w.exSpd; }
+  if(w.exProg>=w.endProg) pitFinish106(r, w);
+}
+function pitFinish106(r, w){ /* [v106] 合流完了：通常のレース走行に戻す */
+  r._pitWait105=null;
+  var LEN=TRACK_LEN, T=w.target;
+  var prog, lapBase;
+  if(!w.fault&&T){ var want=T.progress+(w.mode==='behind'?-10:10); lapBase=Math.round((want-0.045*LEN)/LEN); prog=lapBase*LEN+0.045*LEN; } /* [v106] 合流時点で手前の車のすぐ後ろ（先頭ならすぐ前）に付ける */
+  else { prog=w.exProg; lapBase=Math.floor(prog/LEN); }
+  var idx=r.idx, t=tangentAt(idx), lat=COURSES[courseIdx].pitSide*(halfAtIdx(idx)-1.0), spd=Math.max(20,w.exSpd);
+  r._dnf=false; r.finished=false; r._rejoin103=false; r._scPit103=false; r._fault103=null; r._faultBy103=null;
+  if(r.isPlayer){ player.distAlong=prog; player.lap=lapBase+1; player.vel.set(t.x*spd,0,t.z*spd); notify105(w.fault?'合流しました':'合流 — 元の順位に戻ります'); }
+  else { r.aiT=0.045; r.lap=lapBase+1; r.distAlong=prog; r.progress=prog; r._aiSpeed=spd; r.aiOffset=0; r._off=lat; r.vel.set(t.x*spd,0,t.z*spd); }
+  if(!w.fault&&SC103.on&&SC103.order&&T){ var oi=SC103.order.indexOf(T); if(oi>=0&&SC103.order.indexOf(r)<0) SC103.order.splice(w.mode==='behind'?oi+1:oi,0,r); }
+}
+function pitWaitStep105(dt){ /* [v105→v106] 牽引・待機・出発の進行 */
   if(state!=='race'&&state!=='winrun') return;
+  var anyExit=false; racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105.phase==='exit') anyExit=true; });
   for(var i=0;i<racers.length;i++){ var r=racers[i], w=r._pitWait105; if(!w) continue;
-    if(!w.moved){ if(raceTime>=(r._recover105||0)) pitMoveToBox105(r); else continue; }
+    if(w.phase==='tow'){ pitTowStep106(r,w,dt); continue; }
+    if(w.phase==='exit'){ pitExitStep106(r,w,dt); continue; }
+    /* phase 'box': ピットで待機中 */
     var T=w.target;
-    if(!T||T.finished||T._pitWait105||!inRace(T)){ /* 目標が使えなくなったら元の順位の一つ前の車を取り直す */
-      var run=racers.filter(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o)&&!o._pitWait105; });
-      run.sort(function(a,b){ return b.progress-a.progress; });
-      T=(w.rank>=2?run[w.rank-2]:run[0])||run[run.length-1]||null;
-      w.target=T; w.mode=(w.rank>=2||!T||run.indexOf(T)===w.rank-2)?'behind':'ahead';
-      if(T){ var LEN=TRACK_LEN, exitP=0.032*LEN; var k=Math.ceil((T.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=T.progress+1) cross+=LEN; w.cross=cross; }
+    if(!w.fault){
+      if(T){ if(w._tPrev!=null&&dt>0){ var sp=(T.progress-w._tPrev)/dt; if(sp>0&&sp<120) w._tSpd=w._tSpd*0.7+sp*0.3; } w._tPrev=T.progress; }
+      if(!T||T.finished||T._pitWait105||!inRace(T)){ /* 目標が使えなくなったら元の順位の一つ前の車を取り直す */
+        var run=racers.filter(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o)&&!o._pitWait105; });
+        run.sort(function(a,b){ return b.progress-a.progress; });
+        T=(w.rank>=2?run[w.rank-2]:run[0])||run[run.length-1]||null;
+        w.target=T; w.mode=(w.rank>=2||!T||run.indexOf(T)===w.rank-2)?'behind':'ahead'; w._tPrev=null;
+        if(T){ var LEN2=TRACK_LEN, exitP=0.032*LEN2; var k=Math.ceil((T.progress-exitP)/LEN2); var cross=k*LEN2+exitP; if(cross<=T.progress+1) cross+=LEN2; w.cross=cross; }
+      }
     }
-    if(!T){ pitWaitRelease105(r); continue; }
-    if(raceTime-LASTEXIT105<2.5) continue; /* 合流地点での重なり防止 */
-    if(w.mode==='behind'&&T.progress>=w.cross+15) pitWaitRelease105(r);
-    else if(w.mode==='ahead'&&T.progress>=w.cross-18) pitWaitRelease105(r);
+    if(anyExit){ if(T&&T.progress>=w.cross+15) w.cross+=TRACK_LEN; continue; } /* 出発は1台ずつ（レーンで被らない）。その間に通り過ぎたら次の周を待つ */
+    if(w.fault||!T){ pitExitStart106(r,w); anyExit=true; continue; }
+    var dist=(w.cross+15)-T.progress;
+    if(dist<=Math.max(50, w._tSpd*7.3+10)){ pitExitStart106(r,w); anyExit=true; }
+    else if(T.progress>=w.cross+15) w.cross+=TRACK_LEN; /* 出発の機会を逃したら次の周を待つ（判定は出発チェックの後） */
   }
 }
 function repairRejoin103(r){ /* [v103] 修復して最後尾（最遅の走行車の15m後ろ）から再参加 */
@@ -9876,12 +9959,12 @@ function settleWreck(r){
   rcFaultOnDNF103(r); /* [v103] 責任を確定（加害側には +10秒のペナルティ） */
   r._dnf=true;
   r._aiSpeed=0;
-  if(r._fault103!=='self'){ /* [v105] 被害者と相打ちはピットで待機し、元の順位で合流する */
-    pitWaitStart105(r);
-    if(r.isPlayer) notify105('大クラッシュ — ピットで修理して元の順位に戻ります');
-  } else { /* [v104] 加害側は修復して最後尾から復帰する */
-    r._rejoin103=true;
-    if(r.isPlayer) notify105('大クラッシュ — 修復して最後尾から再開します');
+  if(r._fault103!=='self'){ /* [v105→v106] 被害者と相打ちはピットで待機し、元の順位で合流する */
+    pitWaitStart105(r,false);
+    if(r.isPlayer) notify105('大クラッシュ — ピットへ運んで修理します');
+  } else { /* [v106] 加害側もピットから出発する形に統一（本人の決定）。ペナルティは別途かかる */
+    pitWaitStart105(r,true);
+    if(r.isPlayer) notify105('大クラッシュ — ピットへ運んで修理します');
   }
   rcOnDNF103(r,'crash');
 }
@@ -10672,7 +10755,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v105'; /* [v95] */
+var GAME_VERSION='v106'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
