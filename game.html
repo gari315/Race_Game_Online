@@ -8241,7 +8241,7 @@ function gridPlace(r,slot){
 function resetGrid(){
   hideSpectateBtn(); /* [v78] 前のレースの観戦ボタンを持ち越さない */
   clearDebris(); /* [v76] 残骸と欠けた部品を戻す */
-  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104s=document.getElementById('scBadge104'); if(_bd104s) _bd104s.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] */ /* [v104] */ /* [v105] 前の試合の表示を全部消す */
+  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } truckCleanup107(); var _bd104s=document.getElementById('scBadge104'); if(_bd104s) _bd104s.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] */ /* [v104] */ /* [v105] 前の試合の表示を全部消す */
   restoreDents(); /* [v80] 車体の凹みを戻す */
   var _gs94=gridSlotsFor94(); /* [v94] プレイヤーの選択枠を反映（未選択・オンライン時は従来どおりインデックス順） */
   racers.forEach(function(r,i){ gridPlace(r,_gs94[i]); });
@@ -8800,6 +8800,13 @@ var raceTime=0, countT=0, countStep=-1, countDur=2.7; /* [v81] 消灯までの�
 var driftScore=0, driftChain=0, driftChainTime=0, driftMult=1, drifting=false;
 var camPos=new THREE.Vector3(0,6,-14), camShake=0;
 var msgEl=document.getElementById('msgCenter'), msgSub=document.getElementById('msgSub');
+{ /* [v107] 中央の大きな表示は真ん中すぎたので上へ。他の表示（上部の計器・逆走警告・ピット枠）と被らない位置に置く */
+  var _ph107=(window.innerHeight&&window.innerHeight<500);
+  var _mt107=_ph107?'30%':'26%';
+  if(msgEl) msgEl.style.top=_mt107;
+  if(msgSub) msgSub.style.top='calc('+_mt107+' + '+(_ph107?44:62)+'px)';
+  var _ww107=document.getElementById('wrongWay'); if(_ww107) _ww107.style.top='calc('+_mt107+' + '+(_ph107?76:100)+'px)';
+}
 var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function fmt(t){
@@ -9005,7 +9012,8 @@ function updatePlayer(dt){
     var side=side82;
     player.pos.set(c.x+n.x*lim82*side,player.pos.y,c.z+n.z*lim82*side); /* [v49] [v82] 高さは上で決めた地面の高さを維持 */
     var vn=player.vel.dot(n)*side;
-    if(vn>0){ /* [v47] 壁：吹っ飛びと大きなスピンは廃止。弱い跳ね返り＋失速が中心で、強く当たったときだけ控えめに回る */
+    if(vn>0){ /* [v47] 壁：吹っ飛びと大きなスピンは廃止。弱い跳ね返り＋失速が中心で、強く当たったときだけ控えめに回る [v107] フェンスへの本当に強い衝突は大クラッシュにする（本人の希望） */
+      var spinB107=Math.abs(player._spin||0); /* [v107] この壁ヒットより前からスピンしていたか（同じ事故の続きは格上げしない） */
       var cosW76=Math.min(1,Math.abs(vn)/Math.max(1,player.vel.length())); /* [v76] 壁への当たり方（1=正面、0=かすめ） */
       var efac=1.18+0.27*cosW76; /* [v76] 跳ね返りは当たり方で変わる */
       player.vel.addScaledVector(n,-vn*efac*side);
@@ -9017,7 +9025,7 @@ function updatePlayer(dt){
       }
       camShake=Math.min(0.5,Math.abs(vn)*0.03); if(vn>3) playCrash(Math.min(14,vn)); if(navigator.vibrate&&vn>6)try{navigator.vibrate(25);}catch(e){} puff(player.pos,1.6,1.3);
       if(crashLevel>=1&&vn>3) sparks(player.pos.x,player.pos.y+0.3,player.pos.z,Math.min(14,Math.round(3+vn*1.2)),2.4); /* [v71] 壁ヒットで火花 */
-      if(crashLevel===2&&vn>8&&Math.abs(player._spin||0)<1.0) bigCrash(player,{nx:-n.x*side,nz:-n.z*side,cx:player.pos.x+n.x*side*1.1,cz:player.pos.z+n.z*side*1.1,imp:vn}); /* [v85] レベル2：壁への本当に強い接触のときだけ大クラッシュ。ただし事故でスピン中の滑りは同じ事故の続きなので格上げしない（路肩フェンス化で滑りが壁に届くようになったため） */ /* [v73] */
+      if(((crashLevel===2&&vn>8)||(crashLevel===1&&vn>=13))&&spinB107<1.0) bigCrash(player,{nx:-n.x*side,nz:-n.z*side,cx:player.pos.x+n.x*side*1.1,cz:player.pos.z+n.z*side*1.1,imp:vn}); /* [v107] レベル1（今ぐらい）でもフェンスへの強打（vn>=13）は大クラッシュ。レベル2は従来どおり vn>8 */ /* [v85] レベル2：壁への本当に強い接触のときだけ大クラッシュ。ただし事故でスピン中の滑りは同じ事故の続きなので格上げしない（路肩フェンス化で滑りが壁に届くようになったため） */ /* [v73] */
       if(crashLevel>=1&&vn>=13) detachWing(player,true); /* [v76] 壁への強打でフロントウイングが外れる */ }
   }
   /* [v48] ピットウォール：ウォールのある区間（±0.016）では壁のラインを越えられない。入口・出口の隙間だけが通り道 */
@@ -9116,8 +9124,8 @@ function applyCarVisual(r,dt,lat){
   var _wlift=(r._rollT>0||r._wreckRest)?0:wreckLift(r); /* [v72] 姿勢から計算するめり込み防止 [v76] 横転中・残骸は剛体物理が高さを決める */
   if(r._rollT>0||r._wreckRest){ /* [v76] 物理は重心基準：描画原点（床）＝重心 − R・(0,0.45,0) */
     var _off76=new THREE.Vector3(0,0.45,0).applyEuler(r.mesh.rotation);
-    r.mesh.position.set(r.pos.x-_off76.x,(r.pos.y||0)+(r._z||0)+0.45-_off76.y,r.pos.z-_off76.z);
-  } else r.mesh.position.y=r.pos.y+0.02+(r._z||0)+_wlift+Math.sin(performance.now()*0.02)*0.004*(Math.abs(r.vel.length())>1?1:0); /* [v49] */
+    r.mesh.position.set(r.pos.x-_off76.x,(r.pos.y||0)+(r._z||0)+0.45-_off76.y+(r._crewLift107||0),r.pos.z-_off76.z); /* [v107] ピット作業中はジャッキアップ */
+  } else r.mesh.position.y=r.pos.y+0.02+(r._z||0)+_wlift+(r._crewLift107||0)+Math.sin(performance.now()*0.02)*0.004*(Math.abs(r.vel.length())>1?1:0); /* [v49] [v107] ジャッキアップ */
   r.mesh.userData.wheels.forEach(function(w){
       w.tire.rotation.x=r.wheelSpin*(w.spinK||1); // [v10]
     if(w.front) w.pivot.rotation.y=-r.steerVis;
@@ -9721,7 +9729,15 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
   var delta=(((sf-frac0)%1)+1)%1*LEN;
   var idxS=Math.floor(frac0*SAMPLES)%SAMPLES, cS=sampleAt(idxS), nS=normalAt(idxS);
   var startLat=(r.pos.x-cS.x)*nS.x+(r.pos.z-cS.z)*nS.z; /* [v106] 止まった位置の横オフセット。運び始めはここから滑らかに端へ寄せる */
-  var w={target:target,mode:mode,rank:rank,cross:null,phase:'tow',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
+  var w={target:target,mode:mode,rank:rank,cross:null,phase:'wait',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
+  { /* [v107] 積載トラックが迎えに来る：140m手前のコース端に現れて、壊れた車の所まで走ってくる。車自体はその場で動かない */
+    w.tProg=towStart-140; w.tSpd=0; w.loadT=0; w.truckState='come';
+    var frSp=((w.tProg/LEN)%1+1)%1, spIdx=Math.floor(frSp*SAMPLES)%SAMPLES, sd0=COURSES[courseIdx].pitSide;
+    var eM=Math.min(halfAtIdx(spIdx)+2.5, fenceOff85(spIdx,sd0)-1.75); if(eM<halfAtIdx(spIdx)-1.5) eM=halfAtIdx(spIdx)-1.5;
+    w.tLat=sd0*eM;
+    var t0=tangentAt(spIdx); w.tHeading=Math.atan2(t0.x,t0.z);
+    w.truck=truckBuild107(); scene.add(w.truck); truckPlace107(w);
+  }
   r._pitWait105=w;
   r._scPit103=true;
   if(target){ var exitP=0.032*LEN; var k=Math.ceil((target.progress-exitP)/LEN); var cross=k*LEN+exitP; if(cross<=target.progress+1) cross+=LEN; w.cross=cross; }
@@ -9731,6 +9747,144 @@ function pitPlaceAt106(r, prog, lat){ /* [v106] 累積 progress の位置（ス�
   var c=sampleAt(idx), n=normalAt(idx), t=tangentAt(idx);
   r.pos.set(c.x+n.x*lat, c.y, c.z+n.z*lat); r.idx=idx; r._hIdx=idx; r.heading=Math.atan2(t.x,t.z);
   return t;
+}
+/* ================= [v107] 積載トラック（レッカー） =================
+   大クラッシュした車は自分では動かない。積載トラックが近くに現れて迎えに来て、
+   荷台に載せてピットまで運び、スロットで降ろす（本人の指定：機械に運ばれる・車自体は動かない） */
+function truckBuild107(){
+  var g=new THREE.Group();
+  var orange=new THREE.MeshStandardMaterial({color:0xe86a17,roughness:0.5,metalness:0.2});
+  var white=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.4,metalness:0.25});
+  var dark=new THREE.MeshStandardMaterial({color:0x22262b,roughness:0.3,metalness:0.3});
+  var bedM=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.4});
+  var bed=new THREE.Mesh(new THREE.BoxGeometry(2.35,0.18,6.1),bedM); bed.position.set(0,0.98,-0.55); g.add(bed); /* 荷台（原点＝荷台中心） */
+  var railG=new THREE.BoxGeometry(0.06,0.3,6.1);
+  [-1.15,1.15].forEach(function(x){ var rl=new THREE.Mesh(railG,orange); rl.position.set(x,1.2,-0.55); g.add(rl); });
+  var frame=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.5,7.6),dark); frame.position.set(0,0.62,0); g.add(frame);
+  var cab=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.05,1.7),white); cab.position.set(0,1.15,3.05); g.add(cab);
+  var shield=new THREE.Mesh(new THREE.BoxGeometry(2.0,0.62,0.1),dark); shield.position.set(0,1.5,3.86); g.add(shield);
+  var stripe=new THREE.Mesh(new THREE.BoxGeometry(2.24,0.3,1.74),orange); stripe.position.set(0,0.82,3.05); g.add(stripe);
+  var ramp=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.08,1.5),bedM); ramp.position.set(0,0.8,-4.2); ramp.rotation.x=0.32; g.add(ramp);
+  var beacon=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.16,0.3),new THREE.MeshBasicMaterial({color:0xff8c1a})); beacon.position.set(0,1.78,3.05); g.add(beacon); g.userData.beacon=beacon;
+  var wg=new THREE.BoxGeometry(0.3,0.66,0.66), wm=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.9});
+  [[-1.05,2.6],[1.05,2.6],[-1.05,-2.4],[1.05,-2.4],[-1.05,-3.3],[1.05,-3.3]].forEach(function(wp){ var m=new THREE.Mesh(wg,wm); m.position.set(wp[0],0.33,wp[1]); g.add(m); });
+  return g;
+}
+function pathPoint107(prog, lat){ /* 累積 progress と横オフセットから路面上の点と向きを返す */
+  var LEN=TRACK_LEN, fr=((prog/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
+  var c=sampleAt(idx), n=normalAt(idx), t=tangentAt(idx);
+  return {x:c.x+n.x*lat, y:c.y, z:c.z+n.z*lat, heading:Math.atan2(t.x,t.z), idx:idx};
+}
+function truckPlace107(w){ var pp=pathPoint107(w.tProg, w.tLat); w.truck.position.set(pp.x,pp.y,pp.z); w.truck.rotation.set(0,w.tHeading,0);
+  if(w.truck.userData.beacon) w.truck.userData.beacon.material.color.setHex(Math.floor(raceTime*2.4)%2?0xff8c1a:0x552f00); }
+function truckCleanup107(){ racers.forEach(function(o){ var w=o._pitWait105; if(w&&w.truck){ scene.remove(w.truck); w.truck=null; } }); crewCleanup107(); }
+function truckCap107(w){ /* 前の回収車・待機車に追いついて被らない */
+  var cap=w.boxProg;
+  racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105!==w){ var ow=o._pitWait105; var op=(ow.phase==='box'||ow.phase==='exit')?ow.boxProg:ow.tProg; if(op>w.tProg&&op-13<cap) cap=Math.min(cap,op-13); } });
+  return cap;
+}
+function truckApproach107(r, w, dt){ /* [v107] トラックが壊れた車の所まで走ってくる。車はその場で動かない */
+  var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
+  var dist=w.towStartProg-w.tProg;
+  var want=Math.max(0,Math.min(30, dist*0.75));
+  if(w.tSpd<want) w.tSpd=Math.min(want,w.tSpd+13*dt); else w.tSpd=Math.max(want,w.tSpd-26*dt);
+  w.tProg=Math.min(w.tProg+w.tSpd*dt, w.towStartProg);
+  var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
+  var eM=Math.min(halfAtIdx(idx)+2.5, fenceOff85(idx,sd)-1.75); if(eM<halfAtIdx(idx)-1.5) eM=halfAtIdx(idx)-1.5;
+  var edge=sd*eM;
+  var bl=dist>26?0:Math.min(1,1-dist/26); bl=bl*bl*(3-2*bl);
+  var lat=edge+(w.startLat-edge)*bl; /* 最後の26mで壊れた車の横位置へ寄せる */
+  var limF=fenceOff85(idx,sd)-1.45; if(Math.abs(lat)>limF) lat=(lat>0?1:-1)*Math.max(0,limF);
+  w.tLat=lat;
+  var t0=tangentAt(idx); w.tHeading=Math.atan2(t0.x,t0.z);
+  truckPlace107(w);
+  if(w.towStartProg-w.tProg<=0.05){
+    w.phase='load'; w.loadT=0; w.truckState='load';
+    w.fromPos={x:r.pos.x,y:r.pos.y,z:r.pos.z}; w.fromHeading=r.heading; w.fromRoll=r._roll||0; w.fromPitch=r._pitch||0; w.fromZ=r._z||0;
+    w.rollT=Math.round(w.fromRoll/Math.PI)*Math.PI; w.pitchT=Math.round(w.fromPitch/Math.PI)*Math.PI;
+    w.bedZ=(Math.cos(w.rollT)*Math.cos(w.pitchT)>0)?1.04:0.14; /* 荷台の上に寝た姿勢で落ち着く（上下逆なら屋根側を荷台に） */
+  }
+}
+function truckLoad107(r, w, dt){ /* [v107] 車を荷台へ載せる（機械が持ち上げて載せる。車は自分では動かない） */
+  w.loadT+=dt/2.4; var k=Math.min(1,w.loadT); k=k*k*(3-2*k);
+  var bp=pathPoint107(w.tProg, w.tLat);
+  r.pos.set(w.fromPos.x+(bp.x-w.fromPos.x)*k, w.fromPos.y+(bp.y-w.fromPos.y)*k, w.fromPos.z+(bp.z-w.fromPos.z)*k);
+  var dh=w.tHeading-w.fromHeading; while(dh>Math.PI)dh-=2*Math.PI; while(dh<-Math.PI)dh+=2*Math.PI;
+  r.heading=w.fromHeading+dh*k;
+  r._roll=w.fromRoll+(w.rollT-w.fromRoll)*k; r._pitch=w.fromPitch+(w.pitchT-w.fromPitch)*k;
+  r._z=w.fromZ+(w.bedZ-w.fromZ)*k;
+  r.idx=bp.idx; r._hIdx=bp.idx; r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=((w.tProg/TRACK_LEN)%1+1)%1; r._off=w.tLat; r._aiSpeed=0; }
+  truckPlace107(w);
+  if(w.loadT>=1){ w.phase='carry'; w.truckState='carry'; w.pathStartProg=w.tProg; w.pathStartLat=w.tLat; w.pathStartHeading=w.tHeading; }
+}
+function truckCarry107(r, w, dt){ /* [v107] 荷台に載せたままピットまで運ぶ。車は荷台の上で固定（姿勢も位置も変わらない） */
+  var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
+  w.tProg=Math.min(w.tProg+30*dt, truckCap107(w));
+  var remain=w.boxProg-w.tProg;
+  var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
+  var dTow=w.tProg-w.pathStartProg;
+  var sbLat=Math.min(1, Math.max(0,dTow/15));
+  var sbPose=Math.min(1, Math.max(0,dTow/45));
+  var fenceD=fenceOff85(idx, sd);
+  var edgeMag=Math.min(halfAtIdx(idx)+2.5, fenceD-1.75); if(edgeMag<halfAtIdx(idx)-1.5) edgeMag=halfAtIdx(idx)-1.5;
+  var edge=sd*edgeMag, lane=sd*(halfAtIdx(idx)+8.5);
+  var bl=remain>130?0:(1-remain/130);
+  var latTow=edge+(lane-edge)*bl;
+  latTow=w.pathStartLat+(latTow-w.pathStartLat)*sbLat;
+  var tT0=tangentAt(idx), tangH=Math.atan2(tT0.x,tT0.z);
+  var dhB=tangH-w.pathStartHeading; while(dhB>Math.PI)dhB-=2*Math.PI; while(dhB<-Math.PI)dhB+=2*Math.PI;
+  var newH=w.pathStartHeading+dhB*sbPose;
+  if(bl<1){
+    var dhA=newH-tangH;
+    var extA=Math.abs(Math.cos(dhA))*1.35+Math.abs(Math.sin(dhA))*3.8+0.55*(1-sbPose);
+    var allowA=fenceD-extA-0.05, limA=allowA+(Math.abs(latTow)-allowA)*bl;
+    if(Math.abs(latTow)>limA) latTow=(latTow>0?1:-1)*Math.max(0,limA);
+  }
+  w.tLat=latTow; w.tHeading=newH;
+  truckPlace107(w);
+  var bp=pathPoint107(w.tProg, w.tLat);
+  r.pos.set(bp.x,bp.y,bp.z); r.idx=bp.idx; r._hIdx=bp.idx; r.heading=w.tHeading; r._z=w.bedZ;
+  r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=fr; r._off=latTow; r._aiSpeed=0; }
+  if(remain<=0.05){
+    var sidx=Math.floor((((pitSlotFrac106(w.slot)%1)+1)%1)*SAMPLES)%SAMPLES;
+    w.tProg=w.boxProg; w.tLat=sd*(halfAtIdx(sidx)+8.5);
+    var tS=tangentAt(sidx); w.tHeading=Math.atan2(tS.x,tS.z);
+    truckPlace107(w);
+    var bp2=pathPoint107(w.tProg, w.tLat);
+    r.pos.set(bp2.x,bp2.y,bp2.z); r.idx=bp2.idx; r._hIdx=bp2.idx; r.heading=w.tHeading;
+    w.phase='unload'; w.loadT=0; w.truckState='unload';
+    w.fromPos={x:r.pos.x,y:r.pos.y,z:r.pos.z}; w.fromHeading=r.heading; w.fromRoll=r._roll||0; w.fromPitch=r._pitch||0; w.fromZ=r._z||0;
+  }
+}
+function truckUnload107(r, w, dt){ /* [v107] スロットで車を荷台から地面へ降ろす */
+  w.loadT+=dt/2.2; var k=Math.min(1,w.loadT); k=k*k*(3-2*k);
+  var gp=pathPoint107(w.boxProg, w.tLat);
+  r.pos.set(w.fromPos.x+(gp.x-w.fromPos.x)*k, w.fromPos.y+(gp.y-w.fromPos.y)*k, w.fromPos.z+(gp.z-w.fromPos.z)*k);
+  var dh=gp.heading-w.fromHeading; while(dh>Math.PI)dh-=2*Math.PI; while(dh<-Math.PI)dh+=2*Math.PI;
+  r.heading=w.fromHeading+dh*k;
+  r._roll=w.fromRoll*(1-k); r._pitch=w.fromPitch*(1-k);
+  r._z=w.fromZ*(1-k);
+  r.idx=gp.idx; r._hIdx=gp.idx; r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=((w.boxProg/TRACK_LEN)%1+1)%1; r._off=w.tLat; r._aiSpeed=0; }
+  truckPlace107(w);
+  if(w.loadT>=1){
+    r._z=0; w.phase='box'; w.truckState='leaving'; w.leaveProg=w.tProg; w.leaveSpd=0;
+    repairCarVisual104(r); /* ピットで修理する */
+    if(r.isPlayer) notify105(w.fault?'ピットに到着 — 修理完了、まもなく出発します':'ピットに到着 — 修理完了。手前の車が来たら出発します');
+  }
+}
+function truckLeave107(w, dt){ /* [v107] 降ろしたトラックはレーンを走って去る */
+  if(!w.truck||w.truckState!=='leaving') return;
+  var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
+  w.leaveSpd=Math.min(38,(w.leaveSpd||0)+18*dt);
+  w.leaveProg+=w.leaveSpd*dt;
+  var svP=w.tProg, svL=w.tLat, svH=w.tHeading;
+  w.tProg=w.leaveProg;
+  var idx=Math.floor((((w.leaveProg/LEN)%1+1)%1)*SAMPLES)%SAMPLES;
+  w.tLat=sd*(halfAtIdx(idx)+8.5);
+  var t0=tangentAt(idx); w.tHeading=Math.atan2(t0.x,t0.z);
+  truckPlace107(w);
+  w.tProg=svP; w.tLat=svL; w.tHeading=svH; w.leaveLat=w.tLat;
+  if(w.leaveProg>w.boxProg+170){ scene.remove(w.truck); w.truck=null; w.truckState='gone'; }
 }
 function pitTowStep106(r, w, dt){ /* [v106] 運ばれていく経過：コースの端を進み、ピット入口からレーンに入って自分のスロットへ */
   var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
@@ -9772,6 +9926,69 @@ function pitTowStep106(r, w, dt){ /* [v106] 運ばれていく経過：コース
     if(r.isPlayer) notify105(w.fault?'ピットに到着 — 修理完了、まもなく出発します':'ピットに到着 — 修理完了。手前の車が来たら出発します');
   }
 }
+/* ================= [v107] ピットクルーのアニメーション =================
+   ピットで止まっている車（タイヤ交換・回収後の修理）にはクルーが集まって作業する。
+   車はジャッキで少し持ち上がり、タイヤ交換担当が四隅で動き回る */
+var CREWS107=[];
+function crewFigure107(color){
+  var f=new THREE.Group();
+  var suit=new THREE.MeshStandardMaterial({color:color,roughness:0.8});
+  var legs=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.5,0.2),new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.9})); legs.position.y=0.25; f.add(legs);
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.58,0.24),suit); body.position.y=0.79; f.add(body);
+  var head=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.24,0.24),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.5})); head.position.y=1.2; f.add(head);
+  var armG=new THREE.BoxGeometry(0.11,0.5,0.11);
+  [-0.26,0.26].forEach(function(x){ var a=new THREE.Mesh(armG,suit); a.position.set(x,0.82,0.06); a.rotation.x=-0.7; f.add(a); });
+  return f;
+}
+function crewBuild107(){
+  var g=new THREE.Group(); var figs=[];
+  var defs=[ /* [x, z, 役割] 0=タイヤ交換(膝立ち) 1=ジャッキ 2=ボード持ち */
+    [-1.2,1.6,0],[1.2,1.6,0],[-1.2,-1.55,0],[1.2,-1.55,0],
+    [0,2.45,1],[0,-2.45,1],[-1.45,2.7,2],[1.5,0.4,2] ];
+  defs.forEach(function(d,i){
+    var f=crewFigure107(i%2?0xff8c1a:0x2470c8);
+    f.position.set(d[0],0,d[1]);
+    f.rotation.y=(d[0]<0?1:-1)*(d[2]===0?Math.PI/2:0)+(d[1]<0?Math.PI:0);
+    if(d[2]===0) f.scale.y=0.78; /* タイヤ交換は膝立ちで低く */
+    f.userData.role=d[2]; f.userData.ph=i*1.37;
+    g.add(f); figs.push(f);
+  });
+  g.visible=false; scene.add(g);
+  return {group:g, figs:figs, target:null, t:0, away:0};
+}
+function crewCleanup107(){ CREWS107.forEach(function(c){ scene.remove(c.group); }); CREWS107.length=0; racers.forEach(function(r){ r._crewLift107=0; }); }
+function crewStep107(dt){ /* [v107] 止まっている車にクルーを割り当てて動かす */
+  if(state!=='race'&&state!=='winrun') return;
+  while(CREWS107.length<3) CREWS107.push(crewBuild107());
+  var want=racers.filter(function(r){ return !r._netOff&&(r._pitStop||(r._pitWait105&&r._pitWait105.phase==='box')); });
+  want.sort(function(a,b){ return (b.isPlayer?1:0)-(a.isPlayer?1:0); }); /* プレイヤー優先 */
+  CREWS107.forEach(function(c){
+    if(c.target&&(want.indexOf(c.target)<0||(c.target._pitWait105&&c.target._pitWait105.phase!=='box'&&!c.target._pitStop))){ /* 作業終了：クルーは退く */
+      if(c.target) c.target._crewLift107=0;
+      c.target=null; c.away=0.6;
+    }
+  });
+  want.forEach(function(r){
+    var has=CREWS107.some(function(c){ return c.target===r; });
+    if(!has){ var free=CREWS107.filter(function(c){ return !c.target&&c.away<=0; })[0]; if(free){ free.target=r; free.t=0; } }
+  });
+  CREWS107.forEach(function(c){
+    if(c.away>0){ c.away-=dt; if(c.away<=0) c.group.visible=false; return; }
+    var r=c.target; if(!r){ c.group.visible=false; return; }
+    c.t+=dt; c.group.visible=true;
+    c.group.position.set(r.pos.x, r.pos.y||0, r.pos.z);
+    c.group.rotation.y=r.heading;
+    c.figs.forEach(function(f){
+      var ph=f.userData.ph;
+      if(f.userData.role===0){ f.rotation.x=Math.sin(c.t*5.2+ph)*0.16; f.position.y=Math.abs(Math.sin(c.t*5.2+ph))*0.03; }
+      else if(f.userData.role===1){ f.rotation.x=0.25+Math.sin(c.t*3.1+ph)*0.1; }
+      else { f.rotation.x=Math.sin(c.t*1.7+ph)*0.05; f.position.y=Math.sin(c.t*2.3+ph)*0.015; }
+    });
+    var lift=Math.min(1,c.t/0.4)*0.11;
+    if(r._pitStop) lift*=Math.min(1,Math.max(0,(r._pitTimer||0)/0.4)); /* 交換が終わる直前に下ろす */
+    r._crewLift107=lift;
+  });
+}
 function pitExitStart106(r, w){ /* [v106] ピットから走って出発する */
   w.phase='exit'; w.exProg=w.boxProg; w.exSpd=0;
   var LEN=TRACK_LEN, lapEnd=(Math.floor(w.boxProg/LEN)+1)*LEN;
@@ -9812,8 +10029,12 @@ function pitWaitStep105(dt){ /* [v105→v106] 牽引・待機・出発の進行 
   if(state!=='race'&&state!=='winrun') return;
   var anyExit=false; racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105.phase==='exit') anyExit=true; });
   for(var i=0;i<racers.length;i++){ var r=racers[i], w=r._pitWait105; if(!w) continue;
-    if(w.phase==='tow'){ pitTowStep106(r,w,dt); continue; }
-    if(w.phase==='exit'){ pitExitStep106(r,w,dt); continue; }
+    if(w.phase==='wait'){ truckApproach107(r,w,dt); continue; }
+    if(w.phase==='load'){ truckLoad107(r,w,dt); continue; }
+    if(w.phase==='carry'){ truckCarry107(r,w,dt); continue; }
+    if(w.phase==='unload'){ truckUnload107(r,w,dt); continue; }
+    if(w.phase==='exit'){ truckLeave107(w,dt); pitExitStep106(r,w,dt); continue; }
+    truckLeave107(w,dt); /* [v107] box 待機中もトラックは去っていく */
     /* phase 'box': ピットで待機中 */
     var T=w.target;
     if(!w.fault){
@@ -9854,7 +10075,7 @@ function scDeploy103(){
   if(SC103.on) return;
   SC103.on=true; SC103.until=raceTime+30; SC103.repairAt=raceTime+3; SC103.pendingRepair=[];
   scClearDebris103(); /* 部品はマーシャルが回収する */
-  racers.forEach(function(r){ if(r._dnf&&!r._rejoin103&&!r.isPlayer){ r._gone=true; if(r.mesh) r.mesh.visible=false; } /* 加害側の残骸は撤去 */
+  racers.forEach(function(r){ if(r._dnf&&!r._rejoin103&&!r.isPlayer&&!r._pitWait105){ r._gone=true; if(r.mesh) r.mesh.visible=false; } /* 加害側の残骸は撤去（回収トラックで運ぶ車は残す）[v107] */
     if(r._rejoin103) SC103.pendingRepair.push(r); r._scPit103=false; r._scOwe103=null; });
   var run=racers.filter(function(r){ return !r._dnf&&!r.finished&&inRace(r); });
   run.sort(function(a,b){ return b.progress-a.progress; });
@@ -10681,6 +10902,7 @@ function frame(now){
       if(inRun()) rcSweep103(dt); /* [v103] レースコントロール判定 */
       scStep103(dt); /* [v103] セーフティカー */
       pitWaitStep105(dt); /* [v105] ピット待機の解放判定 */
+      crewStep107(dt); /* [v107] ピットクルーのアニメーション */
       updateCamera(dt);
     }
     // [v5] 雲をゆっくり流す（プレイヤーの周囲に留まるようラップさせる）
@@ -10755,7 +10977,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v106'; /* [v95] */
+var GAME_VERSION='v107'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
@@ -10903,7 +11125,7 @@ function netOnStart(m){
   player._slot=NET.mySlot; player._placeOrd=null; player._netTime=null; player._dnf=false; player._netOff=false; player._pitAuto=null; player._pitSdP=null; player._pitBlock=false; player._wasInPit=false; player._pitEntry92=false; player._pitSdPrev92=null; /* [v92] */ /* [v49] */
   player.name=netMyName();
   clearDebris(); restoreDents(); /* [v91] 開始の自己完結性：前レース（ソロ含む）の損傷・残骸はここで必ず戻す。従来は netToLobby の resetGrid 任せで、経路によっては壊れたまま次のレースが始まった */
-  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } var _bd104n=document.getElementById('scBadge104'); if(_bd104n) _bd104n.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] オンライン開始時も同じリセット（SCカーの残留防止） */ /* [v104] */ /* [v105] */
+  racers.forEach(function(r,i){ penReset103(r); r._rcid103=i; }); SC103.on=false; SC103.order=null; SC103.pendingRepair=[]; if(SC103.mesh){ scene.remove(SC103.mesh); SC103.mesh=null; } truckCleanup107(); var _bd104n=document.getElementById('scBadge104'); if(_bd104n) _bd104n.style.display='none'; showMsg('',''); notifyClear105(); hideLights(); /* [v103] オンライン開始時も同じリセット（SCカーの残留防止） */ /* [v104] */ /* [v105] */
   racers.forEach(function(r){ gridPlace(r,r._slot||0); });
   racers.forEach(function(r){ r._gridX=r.pos.x; r._gridZ=r.pos.z; r._jumped=false; r._pen5=false; r._cpTimes=null; r._cpLast=-1; r._cpProg=undefined; }); /* [v91] フライング判定の基準は自分のスロット位置で取り直す。従来は resetGrid（インデックス順配置）の基準のまま再配置だけ行うため、ゲストは基準が横に5.2mずれて、無入力でもカウント開始直後にフライング判定になっていた */
   var aiComps91=['H','S','M','S'];
