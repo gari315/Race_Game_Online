@@ -185,7 +185,7 @@
   <div id="driftPop"></div><div id="boostBar">⚡ ERS</div>
   <div id="pitLamp">PIT</div>
   <div id="startLights" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:60;background:rgba(8,8,10,.85);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 16px;gap:12px;align-items:center"><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span></div>
-  <div id="scBadge104" style="display:none;position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:55;background:rgba(24,20,4,.85);border:1px solid rgba(255,200,0,.6);border-radius:999px;padding:6px 16px;align-items:center;gap:9px;color:#ffd94d;font-size:13px;font-weight:700;letter-spacing:.06em"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#ffc400;box-shadow:0 0 10px 2px rgba(255,196,0,.8)"></span><span>セーフティカー中 ・ 速度制限 120km/h</span></div> <!-- [v104] -->
+  <div id="scBadge104" style="display:none;position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:55;background:rgba(24,20,4,.85);border:1px solid rgba(255,200,0,.6);border-radius:999px;padding:6px 16px;align-items:center;gap:9px;color:#ffd94d;font-size:13px;font-weight:700;letter-spacing:.06em"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#ffc400;box-shadow:0 0 10px 2px rgba(255,196,0,.8)"></span><span>セーフティカー中 ・ 隊列 60km/h</span></div> <!-- [v104] -->
   <div id="notify105" style="display:none;position:fixed;bottom:172px;left:50%;transform:translateX(-50%);z-index:56;background:rgba(10,12,16,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 18px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
   <div id="msgCenter"></div>
   <div id="wrongWay" class="hidden">⚠ 逆走しています</div> <!-- [v47] -->
@@ -9705,7 +9705,7 @@ function rcFaultOnDNF103(r){ /* [v103] settleWreck から：大クラッシュ�
 /* ================= [v103] セーフティカーと被害者の復帰 =================
    リタイアが出たら出動する（30秒）。出動時にコース上の部品は回収され、加害側の残骸は撤去される。
    悪くないのに壊された車は、出動から3秒後に修復され、最後尾から再参加する。加害側のリタイアは確定。
-   期間中は全車 120km/h 相当の速度制限と追い越し禁止（破って戻せなければ +5秒）。 */
+   期間中は隊列60km/h・隊列の外は最大200km/hの速度制限と追い越し禁止（破って戻せなければ +5秒）。 [v111] */
 function scClearDebris103(){ for(var i=0;i<debris.length;i++) scene.remove(debris[i].mesh); debris.length=0; }
 function scBuildMesh103(){
   var g=new THREE.Group();
@@ -9773,7 +9773,12 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
         }
       }
     }
-    if(found9){ w.dirtProg=towStart+found9.dProg; w.dirtSide=found9.side; w.dirtLat=found9.side*(halfAtIdx(found9.idx)+4.2); }
+    if(found9){ w.dirtProg=towStart+found9.dProg; w.dirtSide=found9.side; w.dirtLat=found9.side*(halfAtIdx(found9.idx)+4.2);
+      /* [v111] 同じダートに向かう回収車が既にいれば、停車位置を進行方向の手前へ13mずつずらす（先行車を追い越さずに並べる＝同時に進入・修理できる） */
+      var dirD=(w.dirtProg>=towStart)?1:-1; w.dir=dirD;
+      /* [v111] 進入方向の先に既存の停車位置があると、すり抜け防止の間隔（13m）で手前から進めなくなる。塞いでいる先行車の手前に自分の停車位置を移して、待たずに並べる */
+      var blk111=[]; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow.dirtProg!=null&&ow.phase!=='done'&&ow.dirtSide===w.dirtSide){ if((ow.dirtProg-towStart)*dirD>=-2&&(ow.dirtProg-w.dirtProg)*dirD<=0.1) blk111.push(ow.dirtProg); } }); /* [v111] 塞ぐのは「自分の壊れた位置より先で、自分の停車位置より手前」にある先行車だけ */
+      if(blk111.length){ var eM111=dirD>0?Math.min.apply(null,blk111):Math.max.apply(null,blk111); w.dirtProg=eM111-dirD*13; w.dirtLat+=w.dirtSide*(blk111.length%2)*1.8; w.dirtSlot111=blk111.length; } }
     else { var sdF=COURSES[courseIdx].pitSide; w.dirtProg=towStart+80; w.dirtSide=sdF; w.dirtLat=sdF*(halfAtIdx(dIdx0)+3.6); }
     w.dir=(w.dirtProg>=towStart)?1:-1; w.turnT=0;
   }
@@ -9820,7 +9825,9 @@ function pathPoint107(prog, lat){ /* 累積 progress と横オフセットから
 function truckPlace107(w){ var pp=pathPoint107(w.tProg, w.tLat);
   if(w._smP){ var _kP=0.45; w._smP.x+=(pp.x-w._smP.x)*_kP; w._smP.y+=(pp.y-w._smP.y)*_kP; w._smP.z+=(pp.z-w._smP.z)*_kP; }
   else { w._smP={x:pp.x,y:pp.y,z:pp.z}; }
-  w.truck.position.set(w._smP.x,w._smP.y,w._smP.z); w.truck.rotation.set(0,w.tHeading,0);
+  w.truck.position.set(w._smP.x,w._smP.y,w._smP.z);
+  if(w.tHeadingD==null) w.tHeadingD=w.tHeading; else { var dhD111=w.tHeading-w.tHeadingD; while(dhD111>Math.PI)dhD111-=2*Math.PI; while(dhD111<-Math.PI)dhD111+=2*Math.PI; w.tHeadingD+=dhD111*0.20; } /* [v111] 向きは段差なく滑らかに（ふらふら対策） */
+  w.truck.rotation.set(0,w.tHeadingD,0);
   if(w.truck.userData.bedG){ w.truck.userData.bedG.rotation.x=-(w.bedTilt||0); w.truck.userData.bedG.position.z=0.6-(w.bedSlide||0); } /* [v110] */
   if(w.truck.userData.beacon) w.truck.userData.beacon.material.color.setHex(Math.floor(raceTime*2.4)%2?0xff8c1a:0x552f00); }
 function truckCleanup107(){ racers.forEach(function(o){ var w=o._pitWait105; if(w){ if(w.truck){ scene.remove(w.truck); w.truck=null; } if(w.crew110){ scene.remove(w.crew110.group); w.crew110=null; } o._pitWait105=null; } if(o.isPlayer) o._rejoin110=false; }); crewCleanup107(); } /* [v110] */
@@ -9856,7 +9863,7 @@ function bedPoint110(w, lz){ /* [v110] 荷台ローカル座標 z → ワール�
   var ly=0.17, cy=Math.cos(tilt), sy=Math.sin(tilt);
   var y1=ly*cy+lz*sy, z1=-ly*sy+lz*cy;
   var lz2=(0.6-slide)+z1, ly2=0.9+y1;
-  var ch=Math.cos(w.tHeading), sh=Math.sin(w.tHeading);
+  var hd111=(w.tHeadingD!=null?w.tHeadingD:w.tHeading); var ch=Math.cos(hd111), sh=Math.sin(hd111); /* [v111] */
   return { x:w.truck.position.x+lz2*sh, y:w.truck.position.y+ly2, z:w.truck.position.z+lz2*ch };
 }
 function truckLoad107(r, w, dt){ /* [v110] 実物の積載車の動き：荷台が後ろへスライドして傾き、車をウインチで引き上げてから、荷台ごと水平に戻る */
@@ -9879,7 +9886,7 @@ function truckLoad107(r, w, dt){ /* [v110] 実物の積載車の動き：荷台�
   var pp=pathPoint107(w.tProg, w.tLat); r.idx=pp.idx; r._hIdx=pp.idx;
   r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=((w.tProg/TRACK_LEN)%1+1)%1; r._off=w.tLat; r._aiSpeed=0; }
   carriedMeshSync109(r);
-  if(w.loadT>=1){ w.bedTilt=0; w.bedSlide=0; w.bedZ=1.07; w.phase=(w.dir<0)?'turn':'carry'; w.truckState=w.phase; w.turnT=0; w.pathStartProg=w.tProg; w.pathStartLat=w.tLat; w.pathStartHeading=w.tHeading; truckPlace107(w); }
+  if(w.loadT>=1){ w.bedTilt=0; w.bedSlide=0; w.bedZ=1.07; w.phase=(w.dir<0)?'turn':'carry'; w.truckState=w.phase; w.turnT=0; w.carryLat=null; /* [v111] */ w.pathStartProg=w.tProg; w.pathStartLat=w.tLat; w.pathStartHeading=w.tHeading; truckPlace107(w); }
 }
 function carriedMeshSync109(r){ /* [v109] 荷台の車の見た目をトラックと同じタイミングで合わせる（描画更新が1フレーム遅れることによる相対的な揺れ対策） */
   if(!r.mesh) return;
@@ -9893,15 +9900,15 @@ function truckTurn109(r, w, dt){ /* [v109] ダートが後方にあるときは�
   w.tHeading=w.pathStartHeading+Math.PI*k;
   truckPlace107(w);
   var bp=pathPoint107(w.tProg, w.tLat), bpB2=bedPoint110(w,-1.15);
-  r.pos.set(bpB2.x,bp.y,bpB2.z); r.idx=bp.idx; r._hIdx=bp.idx; r.heading=w.tHeading; r._z=w.bedZ; /* [v110] 荷台中心 */
+  r.pos.set(bpB2.x,bp.y,bpB2.z); r.idx=bp.idx; r._hIdx=bp.idx; r.heading=(w.tHeadingD!=null?w.tHeadingD:w.tHeading); /* [v111] */ r._z=w.bedZ; /* [v110] 荷台中心 */
   r.vel.set(0,0,0); if(!r.isPlayer){ var fr=((w.tProg/TRACK_LEN)%1+1)%1; r.aiT=fr; r._off=w.tLat; r._aiSpeed=0; }
   carriedMeshSync109(r);
-  if(w.turnT>=1){ w.phase='carry'; w.truckState='carry'; w.pathStartProg=w.tProg; w.pathStartLat=w.tLat; w.pathStartHeading=w.tHeading; }
+  if(w.turnT>=1){ w.phase='carry'; w.truckState='carry'; w.carryLat=null; w.pathStartProg=w.tProg; w.pathStartLat=w.tLat; w.pathStartHeading=w.tHeading; } /* [v111] carryLat リセット */
 }
 function truckCap109(w){ /* [v109] 進行方向の前方にいる他の回収車・回収待ちの車には追いついて止まる */
   var dir=w.dir||1, cap=w.dirtProg;
   racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105!==w){ var ow=o._pitWait105; if(ow.phase==='box'||ow.phase==='exit') return;
-    var op=ow.tProg; if(dir>0){ if(op>w.tProg+0.1) cap=Math.min(cap,op-13); } else { if(op<w.tProg-0.1) cap=Math.max(cap,op+13); } } });
+    var op=ow.tProg; if(dir>0){ if(op>w.tProg+0.1) cap=Math.min(cap,op-11); } else { if(op<w.tProg-0.1) cap=Math.max(cap,op+11); } } }); /* [v111] 間隔は13→11m（トラック全長約8.7m＋余裕。停車位置が12m差でも並べるように） */
   return cap;
 }
 function pitTeleport109(r, w){ /* [v109] ダートに着いたらピット（右サイドのスロット）へテレポート。修理済みの状態で現れる */
@@ -9923,14 +9930,17 @@ function truckCarry107(r, w, dt){ /* [v109] 荷台に載せたまま最寄りの
   var remain=(w.dirtProg-w.tProg)*dir;
   var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
   var dTow=(w.tProg-w.pathStartProg)*dir;
-  var sbLat=Math.min(1, Math.max(0,dTow/15));
   var sbPose=Math.min(1, Math.max(0,dTow/45));
   var fenceD=fenceOff85(idx, sd);
   var edgeMag=Math.min(halfAtIdx(idx)+2.5, fenceD-1.75); if(edgeMag<halfAtIdx(idx)-1.5) edgeMag=halfAtIdx(idx)-1.5;
   var edge=sd*edgeMag;
-  var latTow=edge;
-  if(remain<55){ var bk=Math.min(1,(55-remain)/55); bk=bk*bk*(3-2*bk); latTow=edge+(w.dirtLat-edge)*bk; }
-  latTow=w.pathStartLat+(latTow-w.pathStartLat)*sbLat;
+  /* [v111] 横移動は速度制限つき：遠い間は緩やかに端へ渡り、残り40mで停車位置へ寄せる。残り距離が短い時だけ速くして、必ず停車位置に間に合わせる */
+  if(w.carryLat==null) w.carryLat=w.tLat;
+  var tgtLat=(remain<40)? w.dirtLat : edge;
+  var rateC=THREE.MathUtils.clamp(Math.abs(tgtLat-w.carryLat)*30/Math.max(remain,2), 1.1, 60); /* [v111] 残り距離に比例（短い搬送でも停車位置に間に合わせる） */
+  var dlC=tgtLat-w.carryLat, mxC=rateC*dt;
+  w.carryLat+=(Math.abs(dlC)<mxC)? dlC : Math.sign(dlC)*mxC;
+  var latTow=w.carryLat;
   var tT0=tangentAt(idx), tangH=Math.atan2(tT0.x,tT0.z)+(dir<0?Math.PI:0);
   var dhB=tangH-w.pathStartHeading; while(dhB>Math.PI)dhB-=2*Math.PI; while(dhB<-Math.PI)dhB+=2*Math.PI;
   var newH=w.pathStartHeading+dhB*sbPose;
@@ -9944,7 +9954,7 @@ function truckCarry107(r, w, dt){ /* [v109] 荷台に載せたまま最寄りの
   /* [v109] 車はトラックの荷台中心に完全固定（相対位置が揺れないようにトラックの実位置から置く） */
   if(w.truck){ var bpB=bedPoint110(w,-1.15); r.pos.set(bpB.x, w.truck.position.y, bpB.z); } /* [v110] 荷台中心に固定（積み込み終了位置と一致させて段差を作らない） */
   else { var bp=pathPoint107(w.tProg, w.tLat); r.pos.set(bp.x,bp.y,bp.z); }
-  r.idx=idx; r._hIdx=idx; r.heading=w.tHeading; r._z=w.bedZ;
+  r.idx=idx; r._hIdx=idx; r.heading=(w.tHeadingD!=null?w.tHeadingD:w.tHeading); /* [v111] */ r._z=w.bedZ;
   r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=fr; r._off=latTow; r._aiSpeed=0; }
   carriedMeshSync109(r);
   if(remain<=0.05){ w.phase='unload'; w.truckState='unload'; w.loadT=0; w.bedTilt=0; w.bedSlide=0; w.crew110=dirtCrewBuild110(); if(r.isPlayer) notify105('ダートに到着 — 車を降ろして修理します'); } /* [v110] */
@@ -9962,7 +9972,7 @@ function truckUnload110(r, w, dt){ /* [v110] ダートで車を降ろす（積�
   var carY=Math.max(bp.y, w.truck.position.y);
   r.pos.set(bp.x, w.truck.position.y, bp.z);
   r._z=THREE.MathUtils.clamp(carY-w.truck.position.y,-0.3,1.6)*(u>=1?0:1);
-  r._pitch=(w.bedTilt||0)*onBed; r._roll=0; r.heading=w.tHeading;
+  r._pitch=(w.bedTilt||0)*onBed; r._roll=0; r.heading=(w.tHeadingD!=null?w.tHeadingD:w.tHeading); /* [v111] */
   var pp=pathPoint107(w.tProg-(w.dir||1)*6.3*Math.min(1,s+0.15), w.tLat); r.idx=pp.idx; r._hIdx=pp.idx;
   r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=((pp.idx/SAMPLES)%1+1)%1; r._off=w.dirtLat; r._aiSpeed=0; }
   carriedMeshSync109(r);
@@ -10116,11 +10126,11 @@ function crewBuild107(){ /* [v110] 人型クルー8人＋道具（タイヤ・�
     var r=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.24,14),rimM); r.rotation.z=Math.PI/2; t.add(r); return t; }
   var defs=[ /* [x, z, 役割, 向き] */
     [-1.38,1.55,'gun'],[1.38,1.55,'gun'],[-1.38,-1.55,'gun'],[1.38,-1.55,'gun'],
-    [0,2.52,'jack'],[0,-2.52,'jack'],[1.15,3.35,'board'],[2.35,3.3,'carry'] ];
+    [0.62,2.82,'jack'],[-0.62,-2.82,'jack'],[1.15,3.35,'board'],[2.35,3.3,'carry'] ] /* [v111] ジャッキ係は先端の横（めり込み回避） */;
   defs.forEach(function(d,i){
     var h=makeHumanoid110(i%2?0xff8c1a:0x2470c8, 0xf2f2f2);
     h.g.position.set(d[0],0,d[1]);
-    h.g.rotation.y=(d[2]==='gun')?(d[0]<0?Math.PI/2:-Math.PI/2):(d[2]==='jack'?(d[1]>0?Math.PI:0):(d[2]==='board'?Math.PI+0.35:0));
+    h.g.rotation.y=(d[2]==='gun')?(d[0]<0?Math.PI/2:-Math.PI/2):(d[2]==='jack'?Math.atan2(0-d[0],(d[1]>0?2.05:-2.05)-d[1]):(d[2]==='board'?Math.PI+0.35:0)); /* [v111] ジャッキ係はジャッキ本体の方を向く */
     h.g.userData.role=d[2]; h.g.userData.ph=i*1.37; h.g.userData.hx=d[0]; h.g.userData.hz=d[1];
     g.add(h.g); figs.push(h.g); hums.push(h);
     if(d[2]==='gun'){ var tm=tireMesh(); tm.position.set(d[0]+(d[0]<0?-0.5:0.5),0.335,d[1]); g.add(tm); tires.push(tm); }
@@ -10191,7 +10201,7 @@ function crewStep107(dt){ /* [v110] 止まっている車に人型クルーを�
 }
 function dirtCrewBuild110(){ /* [v110] ダート修理の整備士3人（オレンジのつなぎ） */
   var g=new THREE.Group(); var figs=[], hums=[];
-  var spots=[ {s:[-1.5,3.4], w:[1.38,1.3]}, {s:[1.5,3.4], w:[-1.38,-0.5]}, {s:[0,4.0], w:[0.78,-2.05]} ];
+  var spots=[ {s:[-1.5,3.4], w:[1.38,1.3]}, {s:[1.5,3.4], w:[-1.38,-0.5]}, {s:[0,4.0], w:[1.42,-1.95]} ];
   spots.forEach(function(sp,i){
     var h=makeHumanoid110(0xe86a17, i===1?0xe86a17:0xf2f2f2);
     h.g.userData.ph=i*1.93; h.g.userData.sx=sp.s[0]; h.g.userData.sz=sp.s[1]; h.g.userData.wx=sp.w[0]; h.g.userData.wz=sp.w[1];
@@ -10208,8 +10218,9 @@ function dirtCrewStep110(r, w, dt){ /* [v110] 整備士：トラック脇で待�
   c.group.visible=true;
   if(ph==='unload'){ /* トラックの後ろ脇に立つ（グループ原点＝トラック） */
     c.group.position.copy(w.truck.position); c.group.rotation.y=w.tHeading;
+    var stP111=[[-1.8,-4.9],[1.8,-4.9],[-1.9,-3.2]]; /* [v111] 車が滑り降りる中央の経路を避ける */
     c.hums.forEach(function(h,i){ var f=c.figs[i]; poseHumanoid110(h,'stand',raceTime,f.userData.ph);
-      f.position.set(f.userData.sx*0.8,0,-4.6-Math.abs(f.userData.sx)*0.3); f.rotation.y=Math.PI; });
+      f.position.set(stP111[i][0],0,stP111[i][1]); f.rotation.y=Math.PI; });
     return;
   }
   c.group.position.set(r.pos.x, r.pos.y||0, r.pos.z);
@@ -10218,14 +10229,20 @@ function dirtCrewStep110(r, w, dt){ /* [v110] 整備士：トラック脇で待�
   if(ph==='repair') k=THREE.MathUtils.clamp((w.repairT||0)/1.1,0,1); else k=1-THREE.MathUtils.clamp((w.doneT||0)/0.9,0,1);
   k=k*k*(3-2*k);
   c.hums.forEach(function(h,i){ var f=c.figs[i];
-    var x=f.userData.sx+(f.userData.wx-f.userData.sx)*k, z=f.userData.sz+(f.userData.wz-f.userData.sz)*k;
+    var sx2=f.userData.sx, sz2=f.userData.sz, wx2=f.userData.wx, wz2=f.userData.wz;
+    var sideX111=(wx2!==0?Math.sign(wx2):(sx2!==0?Math.sign(sx2):1))*2.1; /* [v111] 車の横（外側）を回る経路 */
+    var P111=[[sx2,sz2],[sideX111,3.1],[sideX111,wz2],[wx2,wz2]];
+    var L111=[0,0,0,0]; for(var li111=1;li111<4;li111++) L111[li111]=L111[li111-1]+Math.hypot(P111[li111][0]-P111[li111-1][0], P111[li111][1]-P111[li111-1][1]);
+    var d111=k*L111[3], si111=0; while(si111<2&&d111>L111[si111+1]) si111++;
+    var seg111=L111[si111+1]-L111[si111], fr111=seg111>0.001?(d111-L111[si111])/seg111:0;
+    var x=P111[si111][0]+(P111[si111+1][0]-P111[si111][0])*fr111, z=P111[si111][1]+(P111[si111+1][1]-P111[si111][1])*fr111;
     if(k<1){ poseHumanoid110(h,'walk',raceTime*1.6,f.userData.ph);
-      var dx=f.userData.wx-f.userData.sx, dz=f.userData.wz-f.userData.sz;
+      var dx=P111[si111+1][0]-P111[si111][0], dz=P111[si111+1][1]-P111[si111][1];
       f.rotation.y=(ph==='repair')?Math.atan2(dx,dz):Math.atan2(-dx,-dz);
       f.position.set(x, Math.abs(Math.sin(raceTime*9.9+f.userData.ph))*0.035, z); }
     else { poseHumanoid110(h,'work',raceTime,f.userData.ph);
       f.rotation.y=Math.atan2(-f.userData.wx,-f.userData.wz);
-      f.position.set(f.userData.wx,-0.10,f.userData.wz); }
+      f.position.set(f.userData.wx,0,f.userData.wz); /* [v111] 沈み込み解消 */ }
   });
   if(ph==='done'&&(w.doneT||0)>1.0) c.group.visible=false;
 }
@@ -10320,7 +10337,7 @@ function scDeploy103(){
   if(!SC103.mesh) SC103.mesh=scBuildMesh103();
   SC103.mesh.visible=true;
   if(lead){ var li=(lead._hIdx!==undefined?lead._hIdx:(lead.idx||0)); SC103.idxF=(li+Math.round(120/(TRACK_LEN/SAMPLES)))%SAMPLES; }
-  notify105('セーフティカー出動 — 追い越し禁止・速度制限 120km/h'); /* [v105] バッジ＋下部バナーで知らせる */
+  notify105('セーフティカー出動 — 追い越し禁止・隊列は60km/h（追いつくまでは200km/hまで可）'); /* [v111] */ /* [v105] バッジ＋下部バナーで知らせる */
 }
 function scEnd103(){
   SC103.on=false; SC103.order=null; SC103._clearSent109=false; /* [v104] 修復待ちは scStep103 冒頭で処理し続けるので消さない */
@@ -10335,6 +10352,16 @@ function rcOnDNF103(r,cause){ /* [v104] 大クラッシュ後の処理：全車�
   if(SC103.on) return;
   scDeploy103();
 }
+function scCap111(r){ /* [v111] SC中の上限：隊列（前車まで45m以内）は60km/h。離れている車は追いつくために速くでき、200m以上離れていれば200km/h。近づくにつれて段階的に下がる */
+  if(!SC103.order) return 55.6;
+  var i=SC103.order.indexOf(r); if(i<0) return 55.6;
+  var gap=null;
+  if(i===0){ var spc2=TRACK_LEN/SAMPLES; var scAbs=SC103.idxF*spc2; var cm=((r.progress%TRACK_LEN)+TRACK_LEN)%TRACK_LEN; gap=(scAbs-cm+TRACK_LEN)%TRACK_LEN; }
+  else { for(var j=i-1;j>=0;j--){ var a=SC103.order[j]; if(!a||a._dnf||a.finished||a._scPit103) continue; gap=a.progress-r.progress; break; } if(gap==null||gap<0) gap=0; }
+  if(gap<=45) return 16.7;
+  if(gap>=200) return 55.6;
+  return (60+140*(gap-45)/155)/3.6;
+}
 function scStep103(dt){
   /* [v104] 修復待ちは SC の有無にかかわらず処理する（リタイア廃止＝全車復帰） */
   if(SC103.pendingRepair&&SC103.pendingRepair.length&&raceTime>=SC103.repairAt){ var pr=SC103.pendingRepair; SC103.pendingRepair=[]; pr.forEach(function(r){ if(r._dnf&&r._rejoin103) repairRejoin103(r); }); }
@@ -10345,17 +10372,16 @@ function scStep103(dt){
   /* 修復待ちの処理 */
   if(SC103.pendingRepair&&SC103.pendingRepair.length&&raceTime>=SC103.repairAt){ var pr=SC103.pendingRepair; SC103.pendingRepair=[]; pr.forEach(function(r){ if(r._dnf&&r._rejoin103) repairRejoin103(r); }); }
   /* SCカーの走行：最初の8秒は遅めにして隊列を集める */
-  var sp=(raceTime>SC103.until-22)?33:26, spc=TRACK_LEN/SAMPLES;
+  var sp=16.7, spc=TRACK_LEN/SAMPLES; /* [v111] SCカーも60km/h（隊列と同じ速度） */
   SC103.idxF=(SC103.idxF+sp*dt/spc)%SAMPLES;
   if(SC103.mesh){ var i0=Math.floor(SC103.idxF)%SAMPLES, fr=SC103.idxF-Math.floor(SC103.idxF);
     var p0=sampleAt(i0).clone().lerp(sampleAt((i0+1)%SAMPLES),fr), t0=tangentAt(i0);
     SC103.mesh.position.set(p0.x,p0.y,p0.z); SC103.mesh.rotation.set(0,Math.atan2(t0.x,t0.z),0);
     if(SC103.mesh.userData.bar) SC103.mesh.userData.bar.material.color.setHex(Math.floor(raceTime*2.4)%2?0xff8c1a:0x552f00); }
-  /* 速度制限 */
-  var cap=33.5;
-  if(!player._dnf&&!player.finished){ var ps=Math.hypot(player.vel.x,player.vel.z);
-    if(ps>cap){ var k=cap/ps; player.vel.x*=k; player.vel.z*=k; } } /* [v104] 繰り返しの中央警告は廃止（バッジに速度制限を常時表示） */
-  racers.forEach(function(r){ if(!r.isPlayer&&!r._netDrive) r._cap=Math.min(r._cap||999,cap); });
+  /* 速度制限 [v111] 隊列は60km/h、隊列の外は追いつくために最大200km/h（scCap111） */
+  if(!player._dnf&&!player.finished&&!player._scPit103){ var capP=scCap111(player); var ps=Math.hypot(player.vel.x,player.vel.z);
+    if(ps>capP){ var k=capP/ps; player.vel.x*=k; player.vel.z*=k; } }
+  racers.forEach(function(r){ if(!r.isPlayer&&!r._netDrive&&!r._scPit103) r._cap=Math.min(r._cap||999,scCap111(r)); });
   /* 追い越し禁止：出動時の順序を守る */
   if(SC103.order){ var ord=SC103.order;
     for(var i=0;i<ord.length;i++){ var r=ord[i]; if(!r||r._dnf||r.finished) continue;
@@ -11244,7 +11270,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v110'; /* [v95] */
+var GAME_VERSION='v111'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
