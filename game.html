@@ -186,7 +186,7 @@
   <div id="pitLamp">PIT</div>
   <div id="startLights" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:60;background:rgba(8,8,10,.85);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 16px;gap:12px;align-items:center"><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span></div>
   <div id="scBadge104" style="display:none;position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:55;background:rgba(24,20,4,.85);border:1px solid rgba(255,200,0,.6);border-radius:999px;padding:6px 16px;align-items:center;gap:9px;color:#ffd94d;font-size:13px;font-weight:700;letter-spacing:.06em"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#ffc400;box-shadow:0 0 10px 2px rgba(255,196,0,.8)"></span><span>セーフティカー中 ・ 隊列 60km/h</span></div> <!-- [v104] -->
-  <div id="notify105" style="display:none;position:fixed;bottom:172px;left:50%;transform:translateX(-50%);z-index:56;background:rgba(10,12,16,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 18px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
+  <div id="notify105" style="display:none;position:fixed;top:calc(env(safe-area-inset-top) + min(104px,9.7vw) + 10px);left:50%;transform:translateX(-50%);z-index:56;background:rgba(10,12,16,.30);text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 18px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
   <div id="msgCenter"></div>
   <div id="wrongWay" class="hidden">⚠ 逆走しています</div> <!-- [v47] -->
   <div id="msgSub"></div>
@@ -8932,7 +8932,9 @@ function updatePlayer(dt){
       if(_vF0<22) apAcc=true;
       var _cR2=sampleAt(player.idx), _nR2=normalAt(player.idx);
       var _sdR2=(player.pos.x-_cR2.x)*_nR2.x+(player.pos.z-_cR2.z)*_nR2.z;
-      if((Math.abs(_sdR2)<halfAtIdx(player.idx)-0.3&&_vF0>6)||player._rejoinT110>15){ player._rejoin110=false; pitAuto=null; notify105('コースに復帰しました'); }
+      var _tR2=tangentAt(player.idx); var _hE2=Math.atan2(_tR2.x,_tR2.z)-player.heading; while(_hE2>Math.PI)_hE2-=Math.PI*2; while(_hE2<-Math.PI)_hE2+=Math.PI*2; /* [v112] コースの向きとのずれ */
+      if(Math.abs(_sdR2)<halfAtIdx(player.idx)-1.0&&Math.abs(_hE2)<0.12&&_vF0>6) player._align112=(player._align112||0)+dt; else player._align112=0;
+      if(player._align112>0.4||player._rejoinT110>20){ player._rejoin110=false; player._align112=0; pitAuto=null; notify105('コースに復帰しました'); } /* [v112] コース内に入り、向きがコースの向きに揃ってから手動に戻す */
     } else if(pitAuto==='wait'){
       if(_ppfA>0.004) player._pitAuto='out'; /* 止まりきれず通り過ぎたら交換せずに出る */
       else if(_vF0>0.55&&_ppfA<0.0022) apBrk=true; /* [v48] 窓の中で止まりきるための軽いブレーキ（0.55以下では踏まないので後退しない） */
@@ -9777,7 +9779,7 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
       /* [v111] 同じダートに向かう回収車が既にいれば、停車位置を進行方向の手前へ13mずつずらす（先行車を追い越さずに並べる＝同時に進入・修理できる） */
       var dirD=(w.dirtProg>=towStart)?1:-1; w.dir=dirD;
       /* [v111] 進入方向の先に既存の停車位置があると、すり抜け防止の間隔（13m）で手前から進めなくなる。塞いでいる先行車の手前に自分の停車位置を移して、待たずに並べる */
-      var blk111=[]; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow.dirtProg!=null&&ow.phase!=='done'&&ow.dirtSide===w.dirtSide){ if((ow.dirtProg-towStart)*dirD>=-2&&(ow.dirtProg-w.dirtProg)*dirD<=0.1) blk111.push(ow.dirtProg); } }); /* [v111] 塞ぐのは「自分の壊れた位置より先で、自分の停車位置より手前」にある先行車だけ */
+      var blk111=[]; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow.dirtProg!=null&&ow.phase!=='done'&&ow.dirtSide===w.dirtSide){ if((ow.dirtProg-towStart)*dirD>=-2&&(ow.dirtProg-w.dirtProg)*dirD<=13) blk111.push(ow.dirtProg); } }); /* [v111] 塞ぐのは「自分の壊れた位置より先で、自分の停車位置より手前」にある先行車だけ */
       if(blk111.length){ var eM111=dirD>0?Math.min.apply(null,blk111):Math.max.apply(null,blk111); w.dirtProg=eM111-dirD*13; w.dirtLat+=w.dirtSide*(blk111.length%2)*1.8; w.dirtSlot111=blk111.length; } }
     else { var sdF=COURSES[courseIdx].pitSide; w.dirtProg=towStart+80; w.dirtSide=sdF; w.dirtLat=sdF*(halfAtIdx(dIdx0)+3.6); }
     w.dir=(w.dirtProg>=towStart)?1:-1; w.turnT=0;
@@ -9867,7 +9869,7 @@ function bedPoint110(w, lz){ /* [v110] 荷台ローカル座標 z → ワール�
   return { x:w.truck.position.x+lz2*sh, y:w.truck.position.y+ly2, z:w.truck.position.z+lz2*ch };
 }
 function truckLoad107(r, w, dt){ /* [v110] 実物の積載車の動き：荷台が後ろへスライドして傾き、車をウインチで引き上げてから、荷台ごと水平に戻る */
-  w.loadT+=dt/4.4; var u=Math.min(1,w.loadT);
+  w.loadT+=dt/2.7; var u=Math.min(1,w.loadT); /* [v112] 積載は 4.4秒→2.7秒に短縮（トラックが止まってから車を乗せ終えるまでの待ちを減らす） */
   var sm=function(x){ x=THREE.MathUtils.clamp(x,0,1); return x*x*(3-2*x); };
   var env=Math.min(sm(u/0.16), 1-sm((u-0.78)/0.22)); /* 荷台の出入り：最初に出て、最後に戻る */
   w.bedTilt=0.23*env; w.bedSlide=1.2*env;
@@ -9908,7 +9910,10 @@ function truckTurn109(r, w, dt){ /* [v109] ダートが後方にあるときは�
 function truckCap109(w){ /* [v109] 進行方向の前方にいる他の回収車・回収待ちの車には追いついて止まる */
   var dir=w.dir||1, cap=w.dirtProg;
   racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105!==w){ var ow=o._pitWait105; if(ow.phase==='box'||ow.phase==='exit') return;
-    var op=ow.tProg; if(dir>0){ if(op>w.tProg+0.1) cap=Math.min(cap,op-11); } else { if(op<w.tProg-0.1) cap=Math.max(cap,op+11); } } }); /* [v111] 間隔は13→11m（トラック全長約8.7m＋余裕。停車位置が12m差でも並べるように） */
+    var op=ow.tProg;
+    if(ow.phase==='done'){ if(ow.truckState==='leaving'&&ow.leaveProg!=null) op=ow.leaveProg; else if(!ow.truck||ow.truckState==='gone') return; } /* [v112] 去った回収車の残像（凍結した位置）では止めない。去り際は実際の位置で判定 */
+    else if((ow.phase==='unload'||ow.phase==='repair')&&ow.dirtSide!==w.dirtSide) return; /* [v112] 反対側のダートに停車中なら進路は重ならない */
+    if(dir>0){ if(op>w.tProg+0.1) cap=Math.min(cap,op-11); } else { if(op<w.tProg-0.1) cap=Math.max(cap,op+11); } } }); /* [v111] 間隔は13→11m（トラック全長約8.7m＋余裕。停車位置が12m差でも並べるように） */
   return cap;
 }
 function pitTeleport109(r, w){ /* [v109] ダートに着いたらピット（右サイドのスロット）へテレポート。修理済みの状態で現れる */
@@ -9927,6 +9932,9 @@ function truckCarry107(r, w, dt){ /* [v109] 荷台に載せたまま最寄りの
   var LEN=TRACK_LEN, dir=w.dir||1, sd=w.dirtSide;
   var cap=truckCap109(w);
   if(dir>0) w.tProg=Math.min(w.tProg+30*dt, cap); else w.tProg=Math.max(w.tProg-30*dt, cap);
+  { var _blk112=false; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow!==w&&ow.truck&&ow.dirtSide===w.dirtSide&&(ow.phase==='unload'||ow.phase==='repair')){ var _dd112=(ow.tProg-w.tProg)*dir; if(_dd112>0&&_dd112<16) _blk112=true; } });
+    var _cap112=(dir>0)?(cap<w.dirtProg-0.01&&w.tProg>=cap-0.01):(cap>w.dirtProg+0.01&&w.tProg<=cap+0.01);
+    if(_blk112&&_cap112){ w.capWait112=(w.capWait112||0)+dt; if(w.capWait112>2) w.dirtProg=w.tProg; } else w.capWait112=0; } /* [v112] 停車中の回収車に2秒以上塞がれたら、その場で降ろして修理する（順番待ちをしない） */
   var remain=(w.dirtProg-w.tProg)*dir;
   var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
   var dTow=(w.tProg-w.pathStartProg)*dir;
@@ -10447,10 +10455,10 @@ function settleWreck(r){
   r._aiSpeed=0;
   if(r._fault103!=='self'){ /* [v105→v106] 被害者と相打ちはピットで待機し、元の順位で合流する */
     pitWaitStart105(r,false);
-    if(r.isPlayer) notify105('大クラッシュ — ピットへ運んで修理します');
+    if(r.isPlayer) notify105('大クラッシュ — ダートへ運んで修理します');
   } else { /* [v106] 加害側もピットから出発する形に統一（本人の決定）。ペナルティは別途かかる */
     pitWaitStart105(r,true);
-    if(r.isPlayer) notify105('大クラッシュ — ピットへ運んで修理します');
+    if(r.isPlayer) notify105('大クラッシュ — ダートへ運んで修理します');
   }
   rcOnDNF103(r,'crash');
 }
@@ -11270,7 +11278,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v111'; /* [v95] */
+var GAME_VERSION='v112'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
