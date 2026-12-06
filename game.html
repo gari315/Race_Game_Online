@@ -8937,12 +8937,24 @@ function updatePlayer(dt){
     if(pitAuto==='in'){ var _dBxA=-_ppfA*TRACK_LEN; var _ddA=THREE.MathUtils.clamp((40-Math.max(0,_dBxA))/26,0,1); /* [v115] 寄せ始めを早く */ _ddA=_ddA*_ddA*(3-2*_ddA); _mixA=_ddA; } /* [v110] 右（作業レーン）へ寄せるのはボックス直前の24mだけ。それまでは左（通過レーン）を通って止まっている車に当たらない */
     else if(pitAuto==='out'){ var _eoA=THREE.MathUtils.clamp(_ppfA/0.010,0,1); _eoA=_eoA*_eoA*(3-2*_eoA); _mixA=1-_eoA; }
     var _loffA=(_ltA+(_lwA-_ltA)*_mixA)*(1-_blendA);
-    if(pitAuto==='rejoin'){ var _cR=sampleAt(player.idx), _nR=normalAt(player.idx); var _sdR=(player.pos.x-_cR.x)*_nR.x+(player.pos.z-_cR.z)*_nR.z; _loffA=_sdR*0.2; } /* [v110] 今の横位置から少しずつコースへ寄せる */
-    var _liA=(player.idx+((pitAuto==='out')?Math.max(6,Math.min(22,Math.round(_spdA*0.38/_spcA))):Math.max(6,Math.min(30,Math.round(_spdA*0.5/_spcA)))))%SAMPLES; /* [v57] 出口では先読みを短くして目標ラインへの追従を速くする */
+    if(pitAuto==='rejoin'){ var _cR=sampleAt(player.idx), _nR=normalAt(player.idx); var _sdR=(player.pos.x-_cR.x)*_nR.x+(player.pos.z-_cR.z)*_nR.z; _loffA=_sdR*0.2;
+      /* [v119] 後ろから速い車が来ている間はコースに入らず端で待つ（復帰時の接触防止） */
+      player._rejoinHold119=false;
+      if(Math.abs(_sdR)>halfAtIdx(player.idx)-1.0){
+        for(var _ri119=0;_ri119<racers.length;_ri119++){ var _ro119=racers[_ri119];
+          if(_ro119===player||_ro119._dnf||_ro119.finished||_ro119._netOff||_ro119._gone) continue;
+          var _gap119=player.progress-_ro119.progress; if(_gap119<=0) continue;
+          var _osp119=_ro119._netDrive?_ro119.vel.length():(_ro119._aiSpeed!=null?_ro119._aiSpeed:_ro119.vel.length());
+          var _close119=_osp119-_spdA;
+          if(_close119>8&&_gap119<40+_close119*1.6){ player._rejoinHold119=true; break; } }
+        if(player._rejoinHold119) _loffA=Math.sign(_sdR)*(halfAtIdx(player.idx)+1.2);
+      }
+    } /* [v110] 今の横位置から少しずつコースへ寄せる */
+    var _liA=(player.idx+((pitAuto==='out')?Math.max(6,Math.min(28,Math.round(_spdA*0.45/_spcA))):Math.max(6,Math.min(30,Math.round(_spdA*0.5/_spcA)))))%SAMPLES; /* [v57] 出口では先読みを短くして目標ラインへの追従を速くする */
     var _cpA=sampleAt(_liA), _cnA=normalAt(_liA);
     var _dhA=Math.atan2(_cpA.x+_cnA.x*_loffA-player.pos.x,_cpA.z+_cnA.z*_loffA-player.pos.z)-player.heading;
     while(_dhA>Math.PI)_dhA-=Math.PI*2; while(_dhA<-Math.PI)_dhA+=Math.PI*2;
-    apSteer=THREE.MathUtils.clamp(-_dhA*(pitAuto==='out'?2.1:(pitAuto==='in'?1.9:1.5)),-1,1); /* [v115] 入りはゲインを上げてレーンへ確実に寄せる */ /* [v57] 出口では操舵ゲインを上げて合流を確実に終える */
+    apSteer=THREE.MathUtils.clamp(-_dhA*(pitAuto==='out'?1.6:(pitAuto==='in'?1.9:1.5)),-1,1); /* [v115] 入りはゲインを上げてレーンへ確実に寄せる */ /* [v57] 出口では操舵ゲインを上げて合流を確実に終える */
     if(pitAuto==='in'){
       var _dBoxA=-_ppfA*TRACK_LEN;
       if(_ppfA>0.004) player._pitAuto='out';
@@ -8957,7 +8969,8 @@ function updatePlayer(dt){
         if(_vF0>_vAA+0.4) apBrk=true; else if(!_ahead115&&_vF0<_vAA-0.8) apAcc=true; /* [v116] 前に車がいる間は速度プロファイルで再加速しない（順番待ちで這わない） */ }
     } else if(pitAuto==='rejoin'){ /* [v110] ダート修理後の復帰：コースへ戻るまで自動で走る */
       player._rejoinT110=(player._rejoinT110||0)+dt;
-      if(_vF0<22) apAcc=true;
+      if(player._rejoinHold119){ if(_vF0<10) apAcc=true; else if(_vF0>13) apBrk=true; } /* [v119] 端でゆっくり待つ */
+      else if(_vF0<22) apAcc=true;
       var _cR2=sampleAt(player.idx), _nR2=normalAt(player.idx);
       var _sdR2=(player.pos.x-_cR2.x)*_nR2.x+(player.pos.z-_cR2.z)*_nR2.z;
       var _tR2=tangentAt(player.idx); var _hE2=Math.atan2(_tR2.x,_tR2.z)-player.heading; while(_hE2>Math.PI)_hE2-=Math.PI*2; while(_hE2<-Math.PI)_hE2+=Math.PI*2; /* [v112] コースの向きとのずれ */
@@ -8971,9 +8984,23 @@ function updatePlayer(dt){
         if(player._waitStuck115>1.5){ player._waitStuck115=0; player._pitAuto='out'; notify105('ボックスに止まれませんでした — そのまま出ます'); } }
       else player._waitStuck115=0;
     } else if(pitAuto==='out'){
-      apAcc=true;
       var _cA2=sampleAt(player.idx), _nA2=normalAt(player.idx);
       var _sdA2=((player.pos.x-_cA2.x)*_nA2.x+(player.pos.z-_cA2.z)*_nA2.z)*_psdA;
+      /* [v119] 合流し終わるまで速度を抑える。先のコーナー曲率でも抑える
+         （スパの出口はラ・ソースのヘアピンで、速いと曲がり切れず外の壁へ膨らむ） */
+      if(_sdA2>halfAtIdx(player.idx)+1.0){
+        var _capOut119=36, _scan119=Math.min(SAMPLES-1,Math.round(200/_spcA));
+        for(var _li119=4;_li119<_scan119;_li119+=4){
+          var _av119=curvature[(player.idx+_li119)%SAMPLES];
+          var _av119b=curvature[(player.idx+_li119+2)%SAMPLES]; if(_av119b>_av119) _av119=_av119b;
+          var _kap119=_av119/(12*_spcA);
+          if(_kap119>0.0095){ var _vC119=Math.sqrt(16/Math.max(0.002,_kap119-0.008))*1.15;
+            var _allow119=Math.sqrt(_vC119*_vC119+2*20*(_li119*_spcA));
+            if(_allow119<_capOut119) _capOut119=_allow119; }
+        }
+        if(_vF0<_capOut119-1) apAcc=true; else if(_vF0>_capOut119+1.5) apBrk=true;
+      }
+      else apAcc=true;
       if((_ppfA>0.030&&_sdA2<halfAtIdx(player.idx)+0.5)||_ppfA>0.052){ player._pitAuto=null; pitAuto=null; showPitBox(false); } /* [v57] 合流が終わるまで自動運転を続ける（上限0.052） */
     }
   }
@@ -11392,7 +11419,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v118'; /* [v95] */
+var GAME_VERSION='v119'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
