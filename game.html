@@ -8572,6 +8572,17 @@ function end(e){if(e.pointerId!==pid)return;pid=null;input.analog=null;kn.style.
 sp.addEventListener('pointerdown',function(e){e.preventDefault();pid=e.pointerId;sp.setPointerCapture(e.pointerId);set(e);initAudio();goFull();});
 sp.addEventListener('pointermove',function(e){if(e.pointerId===pid)set(e);});
 sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);})();
+/* [v117] 順位表のスクロール：スティックを押したままでも別の指でスクロールできるよう、
+   ネイティブスクロールに頼らずポインタで直接 scrollTop を動かす（他指の保持や0.3秒ごとの
+   再描画でネイティブスクロールが止まるため）。スクロール中は再描画も止める（tickStandings） */
+var _winScroll117={pid:null,y:0,until:0};
+function winScrollDown117(e){ if(e.pointerType==='mouse') return; _winScroll117.pid=e.pointerId; _winScroll117.y=e.clientY; }
+function winScrollMove117(e){ if(e.pointerId!==_winScroll117.pid) return; var wr=document.getElementById('winRows'); if(!wr) return; wr.scrollTop+=(_winScroll117.y-e.clientY); _winScroll117.y=e.clientY; _winScroll117.until=performance.now()+600; }
+function winScrollEnd117(e){ if(e.pointerId!==_winScroll117.pid) return; _winScroll117.pid=null; _winScroll117.until=performance.now()+600; }
+(function(){ var wr=document.getElementById('winRows'); if(!wr) return; wr.style.touchAction='none';
+  wr.addEventListener('pointerdown',function(e){ winScrollDown117(e); if(_winScroll117.pid!=null){ try{wr.setPointerCapture(e.pointerId);}catch(_e){} } });
+  wr.addEventListener('pointermove',winScrollMove117);
+  wr.addEventListener('pointerup',winScrollEnd117); wr.addEventListener('pointercancel',winScrollEnd117); })();
 /* [v55] 操作方法の種類：0=スティック（従来） 1=ハンドル（[v69] F1ステアリング型 [v70] 左右ドラッグ・±120°・離すとバネで戻る） 2=矢印ボタン（押している間だんだん切れる） */
 var steerMode=0; try{ steerMode=Math.max(0,Math.min(2,+localStorage.getItem('f1_steer')||0)); }catch(e){}
 var STEER_N=['スティック','ハンドル','矢印ボタン'];
@@ -8807,10 +8818,12 @@ var msgEl=document.getElementById('msgCenter'), msgSub=document.getElementById('
   if(msgEl) msgEl.style.top=_mt107;
   if(msgSub) msgSub.style.top='calc('+_mt107+' + '+(_ph107?44:62)+'px)';
   var _ww107=document.getElementById('wrongWay'); if(_ww107) _ww107.style.top='calc('+_mt107+' + '+(_ph107?76:100)+'px)';
-  var _bd109=document.getElementById('scBadge104'); /* [v110] SCバッジはミニマップの下（左下）へ。順位表に被らない */
-  if(_bd109){ _bd109.style.top='auto'; _bd109.style.bottom='88px'; _bd109.style.left='10px'; _bd109.style.right='auto'; _bd109.style.transform='none'; _bd109.style.fontSize='11px'; _bd109.style.padding='4px 10px'; }
+  var _bd109=document.getElementById('scBadge104'); /* [v117] SCバッジはリアの真下へ（左下だとスティックと被るため本人が指定） */
+  if(_bd109){ _bd109.style.top='calc(env(safe-area-inset-top) + min(104px,9.7vw) + 10px)'; _bd109.style.bottom='auto'; _bd109.style.left='50%'; _bd109.style.right='auto'; _bd109.style.transform='translateX(-50%)'; _bd109.style.fontSize='11px'; _bd109.style.padding='4px 10px'; }
   var _nt110=document.getElementById('notify105'); /* [v110] 通知バナーは小さく・下へ（中央で視界を塞がない） */
-  if(_nt110){ _nt110.style.bottom='auto'; _nt110.style.fontSize='12px'; /* [v114] v112で上部へ移した通知に bottom が残ると、枠が上下に引き伸ばされて文字のない所まで囲われてしまう（v113で背景は消したが、伸び自体も直す） */ _nt110.style.padding='6px 14px'; }
+  if(_nt110){ _nt110.style.bottom='auto'; _nt110.style.top='calc(env(safe-area-inset-top) + min(104px,9.7vw) + 46px)'; _nt110.style.fontSize='12px'; /* [v117] 通知はSCバッジの下の段へ */ /* [v114] v112で上部へ移した通知に bottom が残ると、枠が上下に引き伸ばされて文字のない所まで囲われてしまう（v113で背景は消したが、伸び自体も直す） */ _nt110.style.padding='6px 14px'; }
+  var _yf117=document.getElementById('yfBadge114'); /* [v117] イエローフラッグのバッジは通知の下の段へ */
+  if(_yf117) _yf117.style.top='calc(env(safe-area-inset-top) + min(104px,9.7vw) + 82px)';
 }
 var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -9323,12 +9336,12 @@ function extractTris(geo,list){
   if(uv) g.setAttribute('uv',new THREE.Float32BufferAttribute(nu,2));
   g.setIndex(ni); return g;
 }
-function spawnDebris(geo,mat,wx,wy,wz,vx,vy,vz,avx,avy,avz,rad,kind){
+function spawnDebris(geo,mat,wx,wy,wz,vx,vy,vz,avx,avy,avz,rad,kind,owner){ /* [v117] owner=部品の持ち主（修理されたら消す） */
   if(!geo) return;
   if(debris.length>=36){ var old=null; for(var i=0;i<debris.length;i++) if(debris[i].rest){ old=debris[i]; break; }
     if(!old) old=debris[0]; scene.remove(old.mesh); debris.splice(debris.indexOf(old),1); }
   var m=new THREE.Mesh(geo,mat); m.castShadow=true; m.position.set(wx,wy,wz); scene.add(m);
-  debris.push({mesh:m,vx:vx,vy:vy,vz:vz,avx:avx,avy:avy,avz:avz,rad:rad,kind:kind,rest:false,cd:0.4,hIdx:0});
+  debris.push({mesh:m,vx:vx,vy:vy,vz:vz,avx:avx,avy:avy,avz:avz,rad:rad,kind:kind,owner:owner||null,rest:false,cd:0.4,hIdx:0}); /* [v117] */
 }
 function detachWheel(r,front,sideSign,imp){
   var ws=(r.mesh&&r.mesh.userData.wheels)||[];
@@ -9342,7 +9355,7 @@ function detachWheel(r,front,sideSign,imp){
       var geo=(window.__modelParts&&window.__modelParts.wheels[i])||null;
       spawnDebris(geo,wheelMat(),wx,wy,wz,
         r.vel.x+rx*sideSign*(2+imp*0.15)+fx*0.8, 2.2+imp*0.12, r.vel.z+rz*sideSign*(2+imp*0.15)+fz*0.8,
-        Math.random()*6-3, Math.random()*4-2, Math.random()*6-3, 0.37,'wheel');
+        Math.random()*6-3, Math.random()*4-2, Math.random()*6-3, 0.37,'wheel',r); /* [v117] */
       return;
     }
   }
@@ -9360,7 +9373,7 @@ function detachWing(r,front){
   /* spawn with the car's transform so the part starts exactly in place */
   spawnDebris(geo,bm.material[0]||bm.material,wp.x,wp.y,wp.z,
     r.vel.x-fx*(front?-2.5:2.5), 2.0, r.vel.z-fz*(front?-2.5:2.5),
-    Math.random()*3-1.5, Math.random()*2-1, Math.random()*3-1.5, front?0.8:0.7, front?'fw':'rw');
+    Math.random()*3-1.5, Math.random()*2-1, Math.random()*3-1.5, front?0.8:0.7, front?'fw':'rw',r); /* [v117] */
   var dd=debris[debris.length-1]; if(dd) dd.mesh.quaternion.copy(wq);
 }
 function stepDebris(dt){
@@ -9402,6 +9415,9 @@ function stepDebris(dt){
       }
     }
   }
+}
+function clearDebrisOf117(r){ /* [v117] 車が修理されたら、その車の部品はコース上から消える（本人の指定） */
+  for(var i=debris.length-1;i>=0;i--){ if(debris[i].owner===r){ scene.remove(debris[i].mesh); debris.splice(i,1); } }
 }
 function clearDebris(){
   for(var i=0;i<debris.length;i++) scene.remove(debris[i].mesh);
@@ -9448,7 +9464,7 @@ function dentBody(r,hit,imp){ /* [v80] 車体の大破：凹み＋（強けれ�
     for(var s80=0;s80<ns;s80++){
       spawnDebris(SHARD_GEO,u.bodyMat,hit.cx,(r.pos.y||0)+0.45,hit.cz,
         r.vel.x+hit.nx*(2+imp*0.18)+(Math.random()*2-1)*1.6, 2.4+imp*0.14+Math.random()*1.2, r.vel.z+hit.nz*(2+imp*0.18)+(Math.random()*2-1)*1.6,
-        Math.random()*7-3.5, Math.random()*7-3.5, Math.random()*7-3.5, 0.3,'shard'); } }
+        Math.random()*7-3.5, Math.random()*7-3.5, Math.random()*7-3.5, 0.3,'shard',r); } } /* [v117] */
 }
 function restoreDents(){ /* [v80] レース開始時に車体を元に戻す */
   racers.forEach(function(r){ var u=r.mesh&&r.mesh.userData; if(!u||!u._dented) return;
@@ -9740,6 +9756,7 @@ function scBuildMesh103(){
 }
 function rcCanRejoin103(r){ return racers.some(function(o){ return o!==r&&!o._dnf&&!o.finished&&inRace(o); }); }
 function repairCarVisual104(r){ /* [v104] 1台分の見た目を完全修復する（凹み・ウイング・ホイール） */
+  clearDebrisOf117(r); /* [v117] 修理された時点でその車の部品を消す */
   var u=r.mesh?r.mesh.userData:null; if(!u) return;
   if(u._dented){ u.bodyGeo=u._baseGeo; u.bodyLowGeo=u._baseLow; if(u.bodyMesh) u.bodyMesh.geometry=u._baseGeo;
     if(u._dentGeo) u._dentGeo.dispose(); if(u._dentLow) u._dentLow.dispose(); u._dentGeo=null; u._dentLow=null; u._dented=false; }
@@ -10426,9 +10443,9 @@ function scStep103(dt){
     SC103.mesh.position.set(p0.x,p0.y,p0.z); SC103.mesh.rotation.set(0,Math.atan2(t0.x,t0.z),0);
     if(SC103.mesh.userData.bar) SC103.mesh.userData.bar.material.color.setHex(Math.floor(raceTime*2.4)%2?0xff8c1a:0x552f00); }
   /* 速度制限 [v111] 隊列は60km/h、隊列の外は追いつくために最大200km/h（scCap111） */
-  if(!player._dnf&&!player.finished&&!player._scPit103){ var capP=scCap111(player); var ps=Math.hypot(player.vel.x,player.vel.z);
+  if(!player._dnf&&!player.finished&&!(player._inPit||player._pitAuto||player._pitStop)){ var capP=scCap111(player); /* [v117] ピットを出たらSCの速度制限を戻す */ var ps=Math.hypot(player.vel.x,player.vel.z);
     if(ps>capP){ var k=capP/ps; player.vel.x*=k; player.vel.z*=k; } }
-  racers.forEach(function(r){ if(!r.isPlayer&&!r._netDrive&&!r._scPit103) r._cap=Math.min(r._cap||999,scCap111(r)); });
+  racers.forEach(function(r){ if(!r.isPlayer&&!r._netDrive&&!(r._inPit||r._pitting||r._pitStop)) r._cap=Math.min(r._cap||999,scCap111(r)); }); /* [v117] */
   /* 追い越し禁止：出動時の順序を守る */
   if(SC103.order){ var ord=SC103.order;
     var _spd116=function(x){ return x.isPlayer?Math.hypot(x.vel.x,x.vel.z):(x._aiSpeed||0); }; /* [v116] */
@@ -10805,6 +10822,7 @@ function finishRace(){
   document.getElementById('winSub').textContent=(pb?'ハイスコア '+fmt(pb)+' ／ ':'')+'タイム '+fmtPen110(player, player.finishTime)+' ／ ベストラップ '+fmt(player.bestLap); /* [v110] */
   renderWinPanel(); // [v3] 順位表は画面隅の小さなパネルに表示（中央の大きな結果画面は出さない）
   document.getElementById('winPanel').classList.remove('hidden');
+  showSpectateBtn(); /* [v117] ゴール後も観戦できるように（リタイア時だけ出ていた） */
   showMsg(winFinalPos===1?'WINNER!':'FINISH',winFinalPos+' 位でゴール — ウイニングラン中');
   setTimeout(function(){ if(state==='winrun') showMsg('',''); },2400);
   beep(523,0.15,0); beep(659,0.15,0.16); beep(784,0.3,0.32); beep(1046,0.34,0.48); // [v13] ファンファーレを1音追加
@@ -10902,6 +10920,7 @@ var _standT=0;
 function tickStandings(dt){ /* [v30] 0.3秒ごとに順位を更新（ウイニングラン中は従来表示） */
   if(document.getElementById('winPanel').classList.contains('hidden')) return;
   if(state!=='race'&&state!=='count'&&state!=='winrun') return;
+  if(_winScroll117.pid!=null||performance.now()<_winScroll117.until){ _standT=0; return; } /* [v117] スクロール中は再描画しない（指の下で内容が跳ねない・ジェスチャが切れない） */
   _standT+=dt; if(_standT<0.3) return; _standT=0;
   if(state==='winrun') renderWinPanel(); else renderStandings();
 }
@@ -11360,7 +11379,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v116'; /* [v95] */
+var GAME_VERSION='v117'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
