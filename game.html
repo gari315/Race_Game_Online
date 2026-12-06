@@ -150,7 +150,7 @@
 #btnNextTire{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right)); /* [v74] */width:52px;height:42px;font-size:10px;z-index:8;display:none}
 #pitLamp{position:fixed;top:calc(60px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#e8c832;color:#222;font-weight:800;padding:3px 14px;border-radius:6px;font-size:14px;z-index:8;display:none}
 #pitBox{position:fixed;top:24%;left:50%;transform:translate(-50%,-50%);background:rgba(10,14,20,.88);border:2px solid #e8c832;border-radius:14px;padding:20px 34px;text-align:center;z-index:30}
-#pitTitle{font-size:30px;font-weight:800;color:#fff;letter-spacing:2px}
+#pitTitle{font-size:30px;font-weight:800;color:#fff;letter-spacing:2px}#pitBox.compact113{padding:10px 22px;background:rgba(10,14,20,.55)}#pitBox.compact113 #pitTitle{font-size:19px;letter-spacing:1px}
 #pitBarWrap{height:10px;background:rgba(255,255,255,.2);border-radius:5px;margin-top:12px;overflow:hidden}
 #pitBar{height:100%;width:0%;background:#e8c832}
 /* [v84] 順位表は高さを制限して中をスクロール（タイヤ・速度表示に被らない） */
@@ -186,7 +186,7 @@
   <div id="pitLamp">PIT</div>
   <div id="startLights" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:60;background:rgba(8,8,10,.85);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 16px;gap:12px;align-items:center"><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span><span style="display:block;width:30px;height:30px;border-radius:50%;background:#380c0a"></span></div>
   <div id="scBadge104" style="display:none;position:fixed;top:104px;left:50%;transform:translateX(-50%);z-index:55;background:rgba(24,20,4,.85);border:1px solid rgba(255,200,0,.6);border-radius:999px;padding:6px 16px;align-items:center;gap:9px;color:#ffd94d;font-size:13px;font-weight:700;letter-spacing:.06em"><span style="display:block;width:11px;height:11px;border-radius:50%;background:#ffc400;box-shadow:0 0 10px 2px rgba(255,196,0,.8)"></span><span>セーフティカー中 ・ 隊列 60km/h</span></div> <!-- [v104] -->
-  <div id="notify105" style="display:none;position:fixed;top:calc(env(safe-area-inset-top) + min(104px,9.7vw) + 10px);left:50%;transform:translateX(-50%);z-index:56;background:rgba(10,12,16,.30);text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 18px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
+  <div id="notify105" style="display:none;position:fixed;top:calc(env(safe-area-inset-top) + min(104px,9.7vw) + 10px);left:50%;transform:translateX(-50%);z-index:56;background:transparent;text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9);border:none;border-radius:10px;padding:4px 8px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.03em;max-width:88vw;text-align:center;pointer-events:none"></div> <!-- [v105] -->
   <div id="msgCenter"></div>
   <div id="wrongWay" class="hidden">⚠ 逆走しています</div> <!-- [v47] -->
   <div id="msgSub"></div>
@@ -9755,6 +9755,15 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
   var idxS=Math.floor(frac0*SAMPLES)%SAMPLES, cS=sampleAt(idxS), nS=normalAt(idxS);
   var startLat=(r.pos.x-cS.x)*nS.x+(r.pos.z-cS.z)*nS.z; /* [v106] 止まった位置の横オフセット。運び始めはここから滑らかに端へ寄せる */
   var w={target:target,mode:mode,rank:rank,cross:null,phase:'wait',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
+  { /* [v113] 壊れた車が既にダート（グラベル／草地）の中にある時は、運ばずにその場で修理する */
+    var _kind113=surfKindAt(r.pos.x, r.pos.z, idxS);
+    if(Math.abs(startLat)>=halfAtIdx(idxS)+0.5&&(_kind113==='gravel'||_kind113==='grass')){
+      w.phase='repair'; w.repairT=0; w.dirtProg=towStart; w.dirtSide=startLat>=0?1:-1; w.dirtLat=startLat; w.dir=1; w.tProg=towStart; w.tLat=startLat;
+      w.crew110=dirtCrewBuild110();
+      r._pitWait105=w; r._scPit103=true;
+      if(r.isPlayer) notify105('すでにダートの中 — その場で修理します');
+      return;
+    } }
   { /* [v107] 積載トラックが迎えに来る：140m手前のコース端に現れて、壊れた車の所まで走ってくる。車自体はその場で動かない */
     w.tProg=towStart-140; w.tSpd=0; w.loadT=0; w.truckState='come';
     var frSp=((w.tProg/LEN)%1+1)%1, spIdx=Math.floor(frSp*SAMPLES)%SAMPLES, sd0=COURSES[courseIdx].pitSide;
@@ -9776,6 +9785,11 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
       }
     }
     if(found9){ w.dirtProg=towStart+found9.dProg; w.dirtSide=found9.side; w.dirtLat=found9.side*(halfAtIdx(found9.idx)+4.2);
+      { /* [v113] トラックはダートの入口で止まらず、車（荷台の後ろに降りる）がダートの中に降りる位置まで進める */
+        var _dir113=(found9.dProg>=0)?1:-1, _pl113=0;
+        for(var _pj113=1;_pj113<=60;_pj113++){ var _pc113=((found9.idx+_dir113*_pj113*2)%SAMPLES+SAMPLES)%SAMPLES; var _cc113=sampleAt(_pc113), _nn113=normalAt(_pc113), _hl113=halfAtIdx(_pc113)+4.2;
+          if(surfKindAt(_cc113.x+_nn113.x*found9.side*_hl113, _cc113.z+_nn113.z*found9.side*_hl113, _pc113)!=='gravel') break; _pl113=_pj113*2*spc9; }
+        w.dirtProg+=_dir113*((_pl113<19)?_pl113/2:Math.min(13,_pl113-6)); }
       /* [v111] 同じダートに向かう回収車が既にいれば、停車位置を進行方向の手前へ13mずつずらす（先行車を追い越さずに並べる＝同時に進入・修理できる） */
       var dirD=(w.dirtProg>=towStart)?1:-1; w.dir=dirD;
       /* [v111] 進入方向の先に既存の停車位置があると、すり抜け防止の間隔（13m）で手前から進めなくなる。塞いでいる先行車の手前に自分の停車位置を移して、待たずに並べる */
@@ -9910,6 +9924,7 @@ function truckTurn109(r, w, dt){ /* [v109] ダートが後方にあるときは�
 function truckCap109(w){ /* [v109] 進行方向の前方にいる他の回収車・回収待ちの車には追いついて止まる */
   var dir=w.dir||1, cap=w.dirtProg;
   racers.forEach(function(o){ if(o._pitWait105&&o._pitWait105!==w){ var ow=o._pitWait105; if(ow.phase==='box'||ow.phase==='exit') return;
+    if(!ow.truck) return; /* [v113] トラックの無い現地修理は進路を塞がない */
     var op=ow.tProg;
     if(ow.phase==='done'){ if(ow.truckState==='leaving'&&ow.leaveProg!=null) op=ow.leaveProg; else if(!ow.truck||ow.truckState==='gone') return; } /* [v112] 去った回収車の残像（凍結した位置）では止めない。去り際は実際の位置で判定 */
     else if((ow.phase==='unload'||ow.phase==='repair')&&ow.dirtSide!==w.dirtSide) return; /* [v112] 反対側のダートに停車中なら進路は重ならない */
@@ -9931,10 +9946,12 @@ function pitTeleport109(r, w){ /* [v109] ダートに着いたらピット（右
 function truckCarry107(r, w, dt){ /* [v109] 荷台に載せたまま最寄りのダートまで運ぶ。車は荷台の上で固定（姿勢も位置も変わらない）。着いたらピットへテレポート */
   var LEN=TRACK_LEN, dir=w.dir||1, sd=w.dirtSide;
   var cap=truckCap109(w);
+  var _tp113=w.tProg;
   if(dir>0) w.tProg=Math.min(w.tProg+30*dt, cap); else w.tProg=Math.max(w.tProg-30*dt, cap);
-  { var _blk112=false; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow!==w&&ow.truck&&ow.dirtSide===w.dirtSide&&(ow.phase==='unload'||ow.phase==='repair')){ var _dd112=(ow.tProg-w.tProg)*dir; if(_dd112>0&&_dd112<16) _blk112=true; } });
+  w._still113=(Math.abs(w.tProg-_tp113)<0.01)?(w._still113||0)+dt:0; /* [v113] キャップで止められている時間を数える */
+  { var _blk112=false; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow!==w&&ow.truck&&ow.dirtSide===w.dirtSide&&(ow.phase==='unload'||ow.phase==='repair'||(ow.phase==='carry'&&(ow._still113||0)>0.5))){ var _dd112=(ow.tProg-w.tProg)*dir; if(_dd112>0&&_dd112<16) _blk112=true; } });
     var _cap112=(dir>0)?(cap<w.dirtProg-0.01&&w.tProg>=cap-0.01):(cap>w.dirtProg+0.01&&w.tProg<=cap+0.01);
-    if(_blk112&&_cap112){ w.capWait112=(w.capWait112||0)+dt; if(w.capWait112>2) w.dirtProg=w.tProg; } else w.capWait112=0; } /* [v112] 停車中の回収車に2秒以上塞がれたら、その場で降ろして修理する（順番待ちをしない） */
+    if(_blk112&&_cap112){ w.capWait112=(w.capWait112||0)+dt; if(w.capWait112>2) w.dirtProg=w.tProg; } else w.capWait112=0; } /* [v112] 停車中の回収車に2秒以上塞がれたら、その場で降ろす [v113] 搬送中でも止まっている回収車同士のすれ違い待ち（デッドロック）にも広げた */
   var remain=(w.dirtProg-w.tProg)*dir;
   var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
   var dTow=(w.tProg-w.pathStartProg)*dir;
@@ -10652,7 +10669,7 @@ function updateAI(r,dt){
     if(!r._pitting&&!r._pitStop&&r.lap<TOTAL_LAPS-1&&raceTime>30&&(r.aiT>0.90||r.aiT<0.02)&&((tireWearOn&&r.tire.wear>80)||penHas103(r,'dt')||penHas103(r,'sg'))) r._pitting=true; /* [v103] ペナルティ消化目的のピットも許可 */
     if(r._pitting){
       var pfr=r.aiT; if(pfr>0.5)pfr-=1;
-      if(!r._pitStop&&!r._pitDone&&Math.abs(pfr)<0.0045){ /* [v47] */ var _svA103=penServeTime103(r); if(_svA103===0&&penServeDT103(r)){ r._pitDone=true; } else { r._pitStop=true; r._pitTimer=2.4+_svA103; r._pitTotal110=r._pitTimer; /* [v110] */ } } /* [v103] AIも同じ消化ルール */ /* [v48] 即ゼロ停止はやめ targetSpeed=0 の減速で止まる（再停止防止は_pitDone） */
+      if(!r._pitStop&&!r._pitDone&&pfr>=-0.0004&&pfr<0.0045){ /* [v47] [v113] 旧条件はボックスの26m手前でも発火し、作業レーンへ寄せる前に左（通過）レーンで止まってしまった。ボックスに着いてから止める */ var _svA103=penServeTime103(r); if(_svA103===0&&penServeDT103(r)){ r._pitDone=true; } else { r._pitStop=true; r._pitTimer=2.4+_svA103; r._pitTotal110=r._pitTimer; /* [v110] */ } } /* [v103] AIも同じ消化ルール */ /* [v48] 即ゼロ停止はやめ targetSpeed=0 の減速で止まる（再停止防止は_pitDone） */
       if(r._pitStop){ targetSpeed=0; r._pitTimer-=dt; if(r._pitTimer<=0){ r._pitStop=false; r._pitDone=true; r.tire=freshTire((TOTAL_LAPS-r.lap>=4)?'M':'S'); repairCarVisual104(r); } } /* [v104] AI もピットで修理 */
       else if(pfr<0){ var _pd=-pfr*TRACK_LEN; targetSpeed=Math.min(targetSpeed,Math.max(5,_pd*0.55)); } /* [v48] 制限速度は廃止し、ボックスまでの距離に比例した速度まで落とす */
       if(pfr>0.03){ r._pitting=false; r._pitDone=false; } /* [v48] 区間短縮に合わせて終了判定も手前に */
@@ -10952,8 +10969,8 @@ function updateTireHUD(){ /* [v40] タイヤ表示（種類・温度・摩耗・
   var ntxt='次: '+nextComp+' '+COMPOUNDS[nextComp].n; if(nx&&nx.textContent!==ntxt) nx.textContent=ntxt;
   if(bn){ var bt='TYRE '+nextComp; if(bn.textContent!==bt) bn.textContent=bt; }
 }
-function showPitBox(on){ var pb=document.getElementById('pitBox'); if(pb) pb.classList.toggle('hidden',!on); if(on){ var t=document.getElementById('pitTitle'); if(t) t.textContent='タイヤ交換中'; var bw=document.getElementById('pitBarWrap'); if(bw) bw.style.display=''; } }
-function showPitAuto(txt){ var pb=document.getElementById('pitBox'); if(!pb) return; var t=document.getElementById('pitTitle'); if(t) t.textContent=txt; var bw=document.getElementById('pitBarWrap'); if(bw) bw.style.display='none'; pb.classList.remove('hidden'); } /* [v48] ピット自動運転中の表示（タイヤ交換中と同じ枠で状態を見せる） */
+function showPitBox(on){ var pb=document.getElementById('pitBox'); if(pb){ pb.classList.toggle('hidden',!on); pb.classList.remove('compact113'); } if(on){ var t=document.getElementById('pitTitle'); if(t) t.textContent='タイヤ交換中'; var bw=document.getElementById('pitBarWrap'); if(bw) bw.style.display=''; } }
+function showPitAuto(txt){ var pb=document.getElementById('pitBox'); if(!pb) return; var t=document.getElementById('pitTitle'); if(t) t.textContent=txt; var bw=document.getElementById('pitBarWrap'); if(bw) bw.style.display='none'; pb.classList.add('compact113'); pb.classList.remove('hidden'); } /* [v48] ピット自動運転中の表示 [v113] 自動運転中は小さい枠で出す（大きな枠が視界を塞がないように） */
 function updatePitBox(remain){ var bar=document.getElementById('pitBar'); if(bar) bar.style.width=Math.max(0,Math.min(100,(1-remain/2.4)*100))+'%'; }
 function updateHUD(dt,vF){
   tickStandings(dt); /* [v30] */
@@ -11278,7 +11295,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v112'; /* [v95] */
+var GAME_VERSION='v113'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
