@@ -8637,7 +8637,7 @@ buildSteerSegs(); applySteerMode();
 function goFull(){try{var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(function(){try{screen.orientation.lock('landscape').catch(function(){});}catch(e){}}).catch(function(){});}catch(e){}}
 ['contextmenu','selectstart','dragstart','gesturestart'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();});});
 ['touchstart','touchmove'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;if(t.closest&&t.closest('#winPanel'))return; /* [v5] ウイニングランのボタンは click/pointer を殺さない（ここが無反応の原因だった） */ if(e.touches.length>1||(t.closest&&t.closest('#steerPad,.tbtn,canvas,#hud')))e.preventDefault();},{passive:false});});
-var LV_N=['ビギナー','ノーマル','ハード','エキスパート','チャンピオン','適応'],LV_M=[1,1.04,1.08,1.12,1.16,1],LV_CF=[0.93,0.97,1.0,1.03,1.06,1],LV_C=[1.9,1.6,1.35,1.15,1.0,1.15]; /* [v48] 6番目「適応」はプレイヤーに合わせてくるモード（倍率は updateAI 内で動的に決まる） */
+var LV_N=['ビギナー','ノーマル','ハード','エキスパート','チャンピオン','適応'],LV_M=[1,1.04,1.08,1.12,1.16,1],LV_CF=[0.80,0.82,0.85,0.865,0.885,0.86],LV_C=[1.9,1.6,1.35,1.15,1.0,1.15],LV_BRK=[14,17,20,24,28,22]; /* [v118] AIのブレーキ減速度（m/s^2）。大きいほど遅く・強くブレーキする */ /* [v48] 6番目「適応」はプレイヤーに合わせてくるモード（倍率は updateAI 内で動的に決まる） */
 var aiLevel=0,camMode=0;try{aiLevel=Math.max(0,Math.min(5,+localStorage.getItem('f1_lv')||0));camMode=Math.max(0,Math.min(2,+localStorage.getItem('f1_cam')||0));}catch(e){}
 var aiCount=4; try{ var _acv=localStorage.getItem('f1_aicount'); if(_acv!=null) aiCount=Math.max(0,Math.min(8,+_acv||0)); }catch(e){} /* [v48] AI台数 0〜8（既定4） */
 try{ renderGridPickSolo94(); }catch(e){} /* [v106] aiCount が確定したここで配置図を描き直す（初回タイトルでも枠が出るように） */
@@ -10393,7 +10393,7 @@ function scDeploy103(){
   SC103.on=true; SC103.until=raceTime+240; SC103.repairAt=raceTime+3; SC103.pendingRepair=[]; SC103._clearSent109=false; SC103.minUntil109=raceTime+10; /* [v109] 終了条件は「全車の回収完了」。最低10秒は出続ける。240秒は万一の保険 */
   scClearDebris103(); /* 部品はマーシャルが回収する */
   racers.forEach(function(r){ if(r._dnf&&!r._rejoin103&&!r.isPlayer&&!r._pitWait105){ r._gone=true; if(r.mesh) r.mesh.visible=false; } /* 加害側の残骸は撤去（回収トラックで運ぶ車は残す）[v107] */
-    if(r._rejoin103) SC103.pendingRepair.push(r); r._scPit103=false; r._scOwe103=null; r._scLost116=false; }); /* [v116] */
+    if(r._rejoin103) SC103.pendingRepair.push(r); r._scPit103=false; r._scOwe103=null; r._scLost116=false; r._scRecov118=false; }); /* [v118] */ /* [v116] */
   var run=racers.filter(function(r){ return !r._dnf&&!r.finished&&inRace(r); });
   run.sort(function(a,b){ return b.progress-a.progress; });
   SC103.order=run.slice();
@@ -10449,15 +10449,15 @@ function scStep103(dt){
   /* 追い越し禁止：出動時の順序を守る */
   if(SC103.order){ var ord=SC103.order;
     var _spd116=function(x){ return x.isPlayer?Math.hypot(x.vel.x,x.vel.z):(x._aiSpeed||0); }; /* [v116] */
-    ord.forEach(function(x){ if(x&&(x._dnf||x._pitWait105||_spd116(x)<7)) x._scLost116=true; }); /* [v116] SC中にクラッシュ・回収した車は順位保護を失う（復帰後に抜かれていてもペナルティなし） */
+    ord.forEach(function(x){ if(x&&(x._dnf||x._pitWait105||_spd116(x)<7)) x._scLost116=true; if(x&&(x._dnf||x._pitWait105)) x._scRecov118=true; }); /* [v118] クラッシュ・回収した車は復帰後に順位を戻してもペナルティなし */ /* [v116] SC中にクラッシュ・回収した車は順位保護を失う（復帰後に抜かれていてもペナルティなし） */
     for(var i=0;i<ord.length;i++){ var r=ord[i]; if(!r||r._dnf||r.finished) continue;
       if(r._inPit||r._pitting||r._pitAuto||r._pitStop) r._scPit103=true;
-      if(r._scPit103||r._scOwe103) continue;
+      if(r._scPit103||r._scOwe103||r._scRecov118) continue; /* [v118] 回収から復帰した車は順位返しの対象外 */
       for(var j=i-1;j>=0;j--){ var a=ord[j]; if(!a||a._dnf||a.finished||a._scPit103||a._scLost116||_spd116(a)<7) continue; /* [v116] 止まっている車を抜くのは可 */
         if(r.progress>a.progress+2){ r._scOwe103={to:a,until:raceTime+5}; if(r.isPlayer) notify105('セーフティカー中の追い越し — 5秒以内に順位を戻してください'); } /* [v105] */
         break; } }
     for(var k2=0;k2<ord.length;k2++){ var r2=ord[k2]; if(!r2||!r2._scOwe103) continue; var o2=r2._scOwe103.to;
-      if(!o2||o2._dnf||o2.finished||o2._scLost116||_spd116(o2)<7||o2.progress>r2.progress+0.5){ r2._scOwe103=null; } /* [v116] */
+      if(!o2||o2._dnf||o2.finished||o2._scLost116||r2._scRecov118||_spd116(o2)<7||o2.progress>r2.progress+0.5){ r2._scOwe103=null; } /* [v118] */ /* [v116] */
       else if(raceTime>r2._scOwe103.until){ r2._scOwe103=null; addPenalty103(r2,'time',5,'セーフティカー中の追い越し'); }
       else if(!r2.isPlayer){ var os2=o2.isPlayer?Math.hypot(o2.vel.x,o2.vel.z):(o2._aiSpeed||0); r2._cap=Math.min(r2._cap||999,Math.max(4,os2*0.94)); } } }
   if((scClearReady109()&&raceTime>=(SC103.minUntil109||0))||raceTime>=SC103.until){ /* [v109] 回収が全部終わったらSC終了（レース再開が運搬中に来る問題の解消） */
@@ -10732,19 +10732,32 @@ function updateAI(r,dt){
         var _gap=_ref?(_ref.progress-r.progress):0;
         var _tgtA=THREE.MathUtils.clamp(1.035+_gap*0.00045,0.92,1.14); /* [v57] 適応を強くする：同ペースでも約+3.5%を狙い、上限も引き上げ（5台で2〜3位争いのイメージ） */
         r._adapt=(r._adapt==null)?_tgtA:r._adapt+(_tgtA-r._adapt)*Math.min(1,dt*0.5);
-        _lvM=r._adapt; _lvCF=r._adapt; }
+        _lvM=r._adapt; _lvCF=r._adapt*0.80; } /* [v118] ブレーキ強化分だけコーナー係数を抑える */
     }
     var targetSpeed=MAX_SPEED*(r.aiSkill*_lvM+rb);
     var spc=TRACK_LEN/SAMPLES;
     var lookN=Math.max(16,Math.min(170,Math.round(((r._aiSpeed||30)*1.7)/spc)));
     var baseI=Math.floor(r.aiT*SAMPLES), mxA=0;
-    for(var li=4;li<lookN;li+=3){ var av=curvature[(baseI+li)%SAMPLES]; if(av>mxA) mxA=av; }
+    /* [v118] ブレーキングプロファイル：先のコーナーごとに「その距離で許される速度」
+       sqrt(vC^2+2*a*d) を求め、その最小値を上限にする。旧方式はコーナーが先読み窓に
+       入った瞬間にコーナー速度まで落として手前を這っていた（ブレーキが早すぎた） */
+    var _kCF=r.aiCf*_lvCF*tireGripMul(r.tire), _brk=LV_BRK[aiLevel], _profCap=1e9;
+    var _scanN=Math.min(SAMPLES-1,Math.round(320/spc));
+    for(var li=4;li<_scanN;li+=4){
+      var av=curvature[(baseI+li)%SAMPLES];
+      var av2=curvature[(baseI+li+2)%SAMPLES]; if(av2>av) av=av2;
+      if(li<lookN&&av>mxA) mxA=av;
+      var kap=av/(12*spc);
+      if(kap>0.0095){ var vC=Math.sqrt(16/Math.max(0.002,kap-0.008))*_kCF;
+        var allow=Math.sqrt(vC*vC+2*_brk*(li*spc));
+        if(allow<_profCap) _profCap=allow; }
+    }
     var kappa=mxA/(12*spc);
-    if(kappa>0.0095){ var vC=Math.sqrt(16/Math.max(0.002,kappa-0.008))*r.aiCf*_lvCF*tireGripMul(r.tire); /* [v48] 適応時はコーナー速度にも係数をかける */ if(vC<targetSpeed) targetSpeed=vC; } /* [v40] タイヤのグリップ */
     if(r._ers===undefined) r._ers=100; /* [v39] AIのERS */
     r._ersOn=false; /* [v46] */
     if(kappa<0.004&&r._ers>25&&targetSpeed>60){ targetSpeed=Math.min(97,targetSpeed+9); r._ers=Math.max(0,r._ers-16*dt); r._ersOn=true; }
-    else if((r._aiSpeed||0)>targetSpeed+3) r._ers=Math.min(100,r._ers+22*dt);
+    if(_profCap<targetSpeed) targetSpeed=_profCap; /* [v118] */
+    if(!r._ersOn&&(r._aiSpeed||0)>targetSpeed+3) r._ers=Math.min(100,r._ers+22*dt);
     tireStep(r.tire,dt,THREE.MathUtils.clamp(mxA*1.5,0.05,1.3),r._aiSpeed||0); /* [v40] AIのタイヤ摩耗・温度 */
     /* [v40] AIのピットイン判断と実行 */
     if(!r._pitting&&!r._pitStop&&r.lap<TOTAL_LAPS-1&&raceTime>30&&(r.aiT>0.90||r.aiT<0.02)&&((tireWearOn&&r.tire.wear>80)||penHas103(r,'dt')||penHas103(r,'sg'))) r._pitting=true; /* [v103] ペナルティ消化目的のピットも許可 */
@@ -11379,7 +11392,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v117'; /* [v95] */
+var GAME_VERSION='v118'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
