@@ -6956,6 +6956,10 @@ function updateGroundMaterial96(){ /* [v96] 地面プレーンのマテリアル
 }
 
 function buildLandmarks(theme){
+  /* [v124] モナコは市街地なので地面の緑を弱める（他コースは元に戻す） */
+  if(typeof ground!=='undefined'&&ground&&ground.material&&ground.material.color){
+    ground.material.color.setHex(theme==='monaco'?0xa9a894:0xb9c4a4);
+  }
   var G=new THREE.Group(); trackGroup.add(G);
   function nearTrack(x,z,minD){ var st=Math.max(1,Math.floor(SAMPLES/700)); for(var i=0;i<SAMPLES;i+=st){ var dx=pts[i].x-x, dz=pts[i].z-z; if(dx*dx+dz*dz<minD*minD) return true; } return false; }
   function box(w,h,d,mat,x,y,z,ry){ var fit=boxFit(x,z,ry||0,w,d,y-h/2,h); if(!fit) return null; var m=new THREE.Mesh(new THREE.BoxGeometry(w*fit.s,h,d*fit.s),mat); m.position.set(fit.x,y,fit.z); if(ry) m.rotation.y=ry; m.castShadow=true; G.add(m); return m; }
@@ -7112,6 +7116,7 @@ function buildLandmarks(theme){
     var casinoM122=new THREE.MeshStandardMaterial({map:casinoTex122,color:0xf3ead8,roughness:0.85});
     box(92,17,26,casinoM122,CS.x,CS.y+6.5,CS.z,CS.h); /* [v68] 高さは正面の路面基準 */
     box(30,24,24,casinoM122,CS.x,CS.y+10,CS.z,CS.h); /* [v68] */
+    box(92,22,26,casinoM122,CS.x,CS.y-13,CS.z,CS.h); /* [v124] 浮き防止スカート */
     { /* [v122] カジノのドーム屋根（青緑） */
       var dome122=new THREE.Mesh(new THREE.SphereGeometry(10,20,12,0,Math.PI*2,0,Math.PI/2),
         new THREE.MeshStandardMaterial({color:0x4f8a7d,roughness:0.55,metalness:0.15}));
@@ -7193,7 +7198,20 @@ function buildLandmarks(theme){
 [0.1028,1,74,18,11,13],
 [0.4051,-1,74,110,34,6],
 [0.1463,1,75,18,18,16],
-[0.4281,1,75,27,17,32]
+[0.4281,1,75,27,17,32],
+/* [v124] 左側の実在建物（OSM実測 monaco_features.json）。ボーリバージュ（frac0.1〜0.2）左側は
+   本物も70m以内に建物ゼロで、港へ下る斜面と木々が正しい。マスネ〜カジノ手前には左にも建物がある */
+[0.0435,-1,19,26,13,14],
+[0.2394,-1,18,44,14,13],
+[0.2515,-1,18,32,14,16],
+[0.2817,-1,22,50,21,18],
+[0.2950,-1,21,28,17,16],
+[0.3797,-1,17,13,13,12],
+[0.5369,-1,29,29,10,16],
+[0.5514,-1,24,41,21,26],
+[0.7461,-1,26,69,28,14],
+[0.8017,-1,16,15,10,12],
+[0.9565,-1,28,10,8,10]
 ];
     /* [v122] 建物群は色ごとに結合し、窓テクスチャのUVを実寸（窓間隔約3m・階高約3.2m）で張る。屋根キャップも別結合 */
     var cityGeo122=cityPal122.map(function(){ return {pos:[],nor:[],uv:[],idx:[]}; });
@@ -7228,8 +7246,10 @@ function buildLandmarks(theme){
         var gy=groundHeightAt(A.x,A.z);
         if(b[2]<=45 && Math.abs(A.y-gy)>6) gy=A.y-1.5; /* [v68] 折り重なり区間では正面の路面の高さを地盤とする */
         var fit=boxFit(A.x,A.z,A.h,b[3]/nseg,b[4],gy,hh); if(!fit) continue;
-        var cy=gy+hh/2;
-        pushBox122(cityGeo122[bi%cityPal122.length],fit.x,cy,fit.z,A.h,(b[3]/nseg)*fit.s,hh,b[4]*fit.s,12);
+        /* [v124] モナコは高低差が大きく、建物の底が下の路面より最大21m浮いていた。
+           上端はそのまま下へ30m伸ばし、斜面に建物が続く形にして浮きを消す */
+        var cy=gy+hh/2-15;
+        pushBox122(cityGeo122[bi%cityPal122.length],fit.x,cy,fit.z,A.h,(b[3]/nseg)*fit.s,hh+30,b[4]*fit.s,12);
         pushBox122(roofGeo122[bi%roofPal122.length],fit.x,gy+hh+0.35,fit.z,A.h,(b[3]/nseg)*fit.s+0.9,0.7,b[4]*fit.s+0.9,12);
       }
     });
@@ -7257,6 +7277,7 @@ function buildLandmarks(theme){
       bx122(pb122,190,3.2,0.6,glassM122,0,8.8,10.2);
       bx122(pb122,194,0.8,23,concM122,0,13.4,0);
       for(var gd122=0;gd122<12;gd122++) bx122(pb122,11,4.6,0.4,concM122,-82.5+gd122*15,2.3,10.2);
+      bx122(pb122,190,14,20,concM122,0,-7,0); /* [v124] 浮き防止スカート */
       fitGroup(pb122,0.0,-1);
       var crowdC122=document.createElement('canvas'); crowdC122.width=256; crowdC122.height=64;
       var cg122=crowdC122.getContext('2d'); cg122.fillStyle='#3a4149'; cg122.fillRect(0,0,256,64);
@@ -7274,6 +7295,7 @@ function buildLandmarks(theme){
       }
       bx122(ms122,154,0.7,30,whiteM122,0,16.5,2);
       for(var cp122=0;cp122<5;cp122++) bx122(ms122,1.1,6,1.1,concM122,-70+cp122*35,13.5,14);
+      bx122(ms122,150,14,26,concM122,0,-7,2); /* [v124] 浮き防止スカート */
       fitGroup(ms122,0.0,1);
     }
     var W=lmAt(0.78,-1,235);
@@ -7335,6 +7357,8 @@ function buildLandmarks(theme){
         new THREE.MeshStandardMaterial({map:facade122,color:0xf6f1e4,roughness:0.85}));
       poolBld.name='poolBld123'; poolBld.position.set(poolA.x,poolA.y+3.2,poolA.z); poolBld.rotation.y=poolA.h;
       poolBld.castShadow=true; G.add(poolBld);
+      var poolSkirt=new THREE.Mesh(new THREE.BoxGeometry(70,16,20),poolBld.material); /* [v124] */
+      poolSkirt.position.set(poolA.x,poolA.y-9,poolA.z); poolSkirt.rotation.y=poolA.h; G.add(poolSkirt);
       var poolW=lmAt(0.705,-1,17);
       var pool=new THREE.Mesh(new THREE.BoxGeometry(46,0.5,9),
         new THREE.MeshStandardMaterial({color:0x35b6d9,roughness:0.25,metalness:0.05}));
@@ -7356,6 +7380,8 @@ function buildLandmarks(theme){
         new THREE.MeshStandardMaterial({map:facade122,color:0xe6b8a2,roughness:0.9}));
       ras.name='rascasse123'; ras.position.set(rasA.x,rasA.y+4.6,rasA.z); ras.rotation.y=rasA.h;
       ras.castShadow=true; G.add(ras);
+      var rasSkirt=new THREE.Mesh(new THREE.BoxGeometry(34,18,16),ras.material); /* [v124] */
+      rasSkirt.position.set(rasA.x,rasA.y-10,rasA.z); rasSkirt.rotation.y=rasA.h; G.add(rasSkirt);
       /* ヤシ並木：港沿いとカジノ周辺（インスタンシングで軽く） */
       var palmTrunkG=new THREE.CylinderGeometry(0.16,0.26,7,6);
       var palmLeafG=new THREE.ConeGeometry(2.6,1.6,8);
@@ -11671,7 +11697,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v123'; /* [v95] */
+var GAME_VERSION='v124'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
