@@ -7291,6 +7291,94 @@ function buildLandmarks(theme){
       var mast122=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,11,6),mastM122);
       mast122.position.set(2.6,7.4,0); yg122.add(mast122);
     }
+    /* [v123] 本物との乖離修正：トンネル（ポルティエ〜シケイン間、実物約140m） */
+    {
+      var tunWallM=new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.95});
+      var tunRoofM=new THREE.MeshStandardMaterial({color:0x6e7276,roughness:0.95});
+      var tunLightM=new THREE.MeshBasicMaterial({color:0xffe9b8});
+      var tunStore={wall:[],roof:[],light:[]};
+      var F0=0.472, F1=0.518, SEG=26;
+      for(var ti=0;ti<SEG;ti++){
+        var fa=F0+(F1-F0)*ti/SEG, fb=F0+(F1-F0)*(ti+1)/SEG, fm=(fa+fb)/2;
+        var idxm=Math.floor(fm*SAMPLES)%SAMPLES;
+        var A=lmAt(fm,0,0), half=halfAtIdx(idxm), segLen=(fb-fa)*TRACK_LEN+0.6;
+        var wallOff=half+3.4, wallH=7.6;
+        [-1,1].forEach(function(sd){
+          var Wp=lmAt(fm,sd,wallOff);
+          var wm=new THREE.Mesh(new THREE.BoxGeometry(segLen,wallH,0.8),tunWallM);
+          wm.name='tunnelWall123'; wm.position.set(Wp.x,A.y+wallH/2-0.4,Wp.z); wm.rotation.y=A.h;
+          wm.receiveShadow=true; G.add(wm);
+        });
+        var rm=new THREE.Mesh(new THREE.BoxGeometry(segLen,0.9,wallOff*2+1.6),tunRoofM);
+        rm.name='tunnelRoof123'; rm.position.set(A.x,A.y+wallH+0.05,A.z); rm.rotation.y=A.h;
+        rm.castShadow=true; rm.receiveShadow=true; G.add(rm);
+        [-0.45,0.45].forEach(function(lf){
+          var Lp=lmAt(fm,1,half*lf*2*0.5);
+          var lm2=new THREE.Mesh(new THREE.BoxGeometry(segLen*0.92,0.12,0.5),tunLightM);
+          lm2.name='tunnelLight123'; lm2.position.set(Lp.x,A.y+wallH-0.55,Lp.z); lm2.rotation.y=A.h; G.add(lm2);
+        });
+      }
+      /* 入口・出口のポータル（フェアモントの建物が上に載る見た目） */
+      [F0,F1].forEach(function(fp){
+        var idxp=Math.floor(fp*SAMPLES)%SAMPLES;
+        var Ap=lmAt(fp,0,0), halfp=halfAtIdx(idxp);
+        var portal=new THREE.Mesh(new THREE.BoxGeometry(2.2,11,halfp*2+9),
+          new THREE.MeshStandardMaterial({map:facade122,color:0xeed9b8,roughness:0.9}));
+        portal.name='tunnelPortal123'; portal.position.set(Ap.x,Ap.y+9.6,Ap.z); portal.rotation.y=Ap.h;
+        portal.castShadow=true; G.add(portal);
+      });
+    }
+    /* [v123] プール複合施設（水色のプール＋白い建物）とKスタンド、ヤシ並木、ラスカスの建物 */
+    {
+      var poolA=lmAt(0.705,-1,30);
+      var poolBld=new THREE.Mesh(new THREE.BoxGeometry(70,9,20),
+        new THREE.MeshStandardMaterial({map:facade122,color:0xf6f1e4,roughness:0.85}));
+      poolBld.name='poolBld123'; poolBld.position.set(poolA.x,poolA.y+3.2,poolA.z); poolBld.rotation.y=poolA.h;
+      poolBld.castShadow=true; G.add(poolBld);
+      var poolW=lmAt(0.705,-1,17);
+      var pool=new THREE.Mesh(new THREE.BoxGeometry(46,0.5,9),
+        new THREE.MeshStandardMaterial({color:0x35b6d9,roughness:0.25,metalness:0.05}));
+      pool.name='pool123'; pool.position.set(poolW.x,poolW.y+0.4,poolW.z); pool.rotation.y=poolW.h; G.add(pool);
+      var kA=lmAt(0.645,-1,30);
+      var kG=new THREE.Group(); kG.name='kStand123';
+      kG.position.set(kA.x,groundHeightAt(kA.x,kA.z)-0.3,kA.z); kG.rotation.y=kA.h; G.add(kG);
+      var kConc=new THREE.MeshStandardMaterial({color:0xb9bdc2,roughness:0.9});
+      for(var kt=0;kt<4;kt++){
+        var kTier=new THREE.Mesh(new THREE.BoxGeometry(80,3.0,6.5),kConc);
+        kTier.position.set(0,1.5+kt*2.8,-9.75+kt*6.5); kTier.castShadow=true; kG.add(kTier);
+      }
+      var kRoof=new THREE.Mesh(new THREE.BoxGeometry(84,0.7,30),
+        new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}));
+      kRoof.position.set(0,16.5,2); kG.add(kRoof);
+      fitGroup(kG,0.645,-1);
+      var rasA=lmAt(0.878,1,20);
+      var ras=new THREE.Mesh(new THREE.BoxGeometry(34,11,16),
+        new THREE.MeshStandardMaterial({map:facade122,color:0xe6b8a2,roughness:0.9}));
+      ras.name='rascasse123'; ras.position.set(rasA.x,rasA.y+4.6,rasA.z); ras.rotation.y=rasA.h;
+      ras.castShadow=true; G.add(ras);
+      /* ヤシ並木：港沿いとカジノ周辺（インスタンシングで軽く） */
+      var palmTrunkG=new THREE.CylinderGeometry(0.16,0.26,7,6);
+      var palmLeafG=new THREE.ConeGeometry(2.6,1.6,8);
+      var palmTrunkM=new THREE.MeshStandardMaterial({color:0x8a6f52,roughness:1});
+      var palmLeafM=new THREE.MeshStandardMaterial({color:0x3d7a44,roughness:1});
+      var palmSpots=[];
+      for(var pf=0.58;pf<0.92;pf+=0.016) palmSpots.push([pf,-1,15+((pf*1000)%7)]);
+      for(var pf2=0.02;pf2<0.10;pf2+=0.02) palmSpots.push([pf2,1,16]);
+      var palmT=new THREE.InstancedMesh(palmTrunkG,palmTrunkM,palmSpots.length);
+      var palmL=new THREE.InstancedMesh(palmLeafG,palmLeafM,palmSpots.length);
+      palmT.name='palm123'; palmL.name='palm123';
+      var dum123=new THREE.Object3D();
+      palmSpots.forEach(function(sp,pi){
+        var PA=lmAt(sp[0],sp[1],sp[2]);
+        var gy=groundHeightAt(PA.x,PA.z);
+        dum123.position.set(PA.x,gy+3.5,PA.z); dum123.rotation.set(0.06,pi*1.7,0.05);
+        dum123.scale.setScalar(0.9+(pi%5)*0.09); dum123.updateMatrix();
+        palmT.setMatrixAt(pi,dum123.matrix);
+        dum123.position.y=gy+7.3*dum123.scale.y; dum123.updateMatrix();
+        palmL.setMatrixAt(pi,dum123.matrix);
+      });
+      G.add(palmT); G.add(palmL);
+    }
   }
   if(theme==='spa'){
     /* [v63] スパの背景：OSMの建物形状から実測配置（出典 f1-spa-ref/spa_features.json）。
@@ -8268,6 +8356,44 @@ function makeLowNose(geo){ /* [v49] コックピット視点専用：ノーズ�
   ng.computeVertexNormals();
   return ng;
 }
+/* [v123] 軽量化：頂点クラスタリングで車体ジオメトリを間引く（グループ構造は維持しウイング分離も効く）。
+   AI車がカメラから70mより遠いときだけ差し替えるので、見た目の質は落とさない */
+function decimateGeo123(geo,cell){
+  var pos=geo.attributes.position.array, uv=geo.attributes.uv?geo.attributes.uv.array:null;
+  var idx=geo.index?geo.index.array:null;
+  var groups=(geo.groups&&geo.groups.length)?geo.groups:[{start:0,count:idx?idx.length:pos.length/3,materialIndex:0}];
+  var outPos=[],outUv=[],outIdx=[],outGroups=[];
+  groups.forEach(function(gr){
+    var map=new Map(), remap=new Map();
+    function vid(vi){
+      if(remap.has(vi)) return remap.get(vi);
+      var x=pos[vi*3],y=pos[vi*3+1],z=pos[vi*3+2];
+      var key=Math.round(x/cell)+':'+Math.round(y/cell)+':'+Math.round(z/cell);
+      var id=map.get(key);
+      if(id===undefined){
+        id=outPos.length/3; map.set(key,id);
+        outPos.push(x,y,z);
+        if(uv) outUv.push(uv[vi*2],uv[vi*2+1]);
+      }
+      remap.set(vi,id);
+      return id;
+    }
+    var start=outIdx.length;
+    for(var i=gr.start;i<gr.start+gr.count;i+=3){
+      var a=idx?idx[i]:i, b=idx?idx[i+1]:i+1, c=idx?idx[i+2]:i+2;
+      var ia=vid(a), ib=vid(b), ic=vid(c);
+      if(ia!==ib&&ib!==ic&&ia!==ic) outIdx.push(ia,ib,ic);
+    }
+    outGroups.push({start:start,count:outIdx.length-start,materialIndex:gr.materialIndex||0});
+  });
+  var ng=new THREE.BufferGeometry();
+  ng.setAttribute('position',new THREE.Float32BufferAttribute(outPos,3));
+  if(uv) ng.setAttribute('uv',new THREE.Float32BufferAttribute(outUv,2));
+  ng.setIndex(outIdx);
+  outGroups.forEach(function(gr){ ng.addGroup(gr.start,gr.count,gr.materialIndex); });
+  ng.computeVertexNormals();
+  return ng;
+}
 function installModel(srcGeo,baseMat){
   if(!srcGeo||!baseMat) return false;
   var parts=prepareModelGeometries(srcGeo);
@@ -8275,6 +8401,8 @@ function installModel(srcGeo,baseMat){
   var _cls76=triClass76(parts.body); /* [v76] ウイング分離：ジオメトリをグループ分けし、破片ジオメトリを用意する */
   FW_GEO=extractTris(parts.body,_cls76.fw); RW_GEO=extractTris(parts.body,_cls76.rw);
   partitionBodyGeo(parts.body,_cls76); partitionBodyGeo(bodyLow,_cls76);
+  parts.bodyLod123=decimateGeo123(parts.body,0.055); /* [v123] AI遠方用 */
+  parts.driverLod123=decimateGeo123(parts.driver,0.06); /* [v123] */
   window.__modelParts=parts;
   racers.forEach(function(r,ri){
     var mat=baseMat;
@@ -8285,8 +8413,9 @@ function installModel(srcGeo,baseMat){
     while(bodyG.children.length) bodyG.remove(bodyG.children[0]);
     var bm=new THREE.Mesh(parts.body,[mat,mat,mat]); bm.castShadow=true; bodyG.add(bm); g.userData.bodyMat=mat; /* [v76] グループ別マテリアル（ウイングを消せるように） */
     g.userData.bodyMesh=bm; g.userData.bodyGeo=parts.body; g.userData.bodyLowGeo=bodyLow; /* [v49] */
-    var dm=new THREE.Mesh(parts.driver,mat); dm.castShadow=true; bodyG.add(dm); /* [v15] */
-    var zm=new THREE.Mesh(parts.zone,mat); zm.castShadow=true; bodyG.add(zm);   /* [v15] */
+    g.userData.bodyLodGeo123=parts.bodyLod123; g.userData.driverLodGeo123=parts.driverLod123; g.userData.lodFar123=false; /* [v123] */
+    var dm=new THREE.Mesh(parts.driver,mat); dm.castShadow=false; bodyG.add(dm); /* [v15][v123] 車体の中なので影は車体で足りる */
+    var zm=new THREE.Mesh(parts.zone,mat); zm.castShadow=false; bodyG.add(zm);   /* [v15][v123] */
     g.userData.driverMesh=dm; g.userData.zoneMesh=zm; /* [v28] 観戦1人称用に全車へ用意（他車分は非表示で待機） */
       var ck=buildCockpit(); bodyG.add(ck); g.userData.cockpit=ck; g.userData.swSpin=ck.userData.spin; g.userData.swArm=ck.userData.arm; g.userData.armKin=ck.userData.armKin; g.userData.wheelDisp=ck.userData.wdisp;
       if(!r.isPlayer) ck.visible=false;
@@ -9295,6 +9424,16 @@ function wreckLift(r){ /* [v72] 今の姿勢（ロール・ピッチ）で車体
   return -mn;
 }
 function applyCarVisual(r,dt,lat){
+  /* [v123] AI車はカメラから70m超で間引きジオメトリに差し替え（影の描画も一緒に軽くなる） */
+  if(!r.isPlayer&&r.mesh.userData.bodyLodGeo123){
+    var _d123=r.pos.distanceToSquared(camera.position);
+    var _far123=_d123>4900;
+    if(_far123!==r.mesh.userData.lodFar123){
+      r.mesh.userData.lodFar123=_far123;
+      if(r.mesh.userData.bodyMesh) r.mesh.userData.bodyMesh.geometry=_far123?r.mesh.userData.bodyLodGeo123:r.mesh.userData.bodyGeo;
+      if(r.mesh.userData.driverMesh&&r.mesh.userData.driverLodGeo123) r.mesh.userData.driverMesh.geometry=_far123?r.mesh.userData.driverLodGeo123:window.__modelParts.driver;
+    }
+  }
   r.mesh.position.copy(r.pos);
   var slip=r.isPlayer? THREE.MathUtils.clamp((r.vel.dot(new THREE.Vector3(Math.cos(r.heading),0,-Math.sin(r.heading))))*0.012,-0.14,0.14):0;
   r._hIdx=nearestIndex(r.pos,(r._hIdx!==undefined?r._hIdx:(r.idx||0))).idx; /* [v49] 描画用サンプル位置を自己維持 */
@@ -11532,7 +11671,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v122'; /* [v95] */
+var GAME_VERSION='v123'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
