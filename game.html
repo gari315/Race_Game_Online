@@ -7238,6 +7238,33 @@ function buildLandmarks(theme){
         store.idx.push(base,base+1,base+2,base,base+2,base+3);
       });
     }
+    /* [v125] 食い込みガード：建物の四隅が、折り返して近づく別区間の路面（半幅+2.5m）に入るセグメントは置かない。
+       実機写真でコースを塞ぐ建物があった（中心線から2.2mまで接近） */
+    var _smpGrid125=new Map();
+    for(var _si125=0;_si125<SAMPLES;_si125+=2){
+      var _k125=Math.floor(pts[_si125].x/25)+':'+Math.floor(pts[_si125].z/25);
+      var _arr125=_smpGrid125.get(_k125); if(!_arr125){ _arr125=[]; _smpGrid125.set(_k125,_arr125); }
+      _arr125.push(_si125);
+    }
+    function intrudes125(cx,cz,hd,len,wid,topY,botY){
+      var c=Math.cos(hd), sn=Math.sin(hd);
+      var corners=[[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
+      for(var ci=0;ci<corners.length;ci++){
+        var lx=corners[ci][0]*len/2, lz=corners[ci][1]*wid/2;
+        var wx=cx+lx*c+lz*sn, wz=cz-lx*sn+lz*c;
+        var gx=Math.floor(wx/25), gz=Math.floor(wz/25);
+        for(var ax=gx-1;ax<=gx+1;ax++) for(var az=gz-1;az<=gz+1;az++){
+          var arr=_smpGrid125.get(ax+':'+az); if(!arr) continue;
+          for(var j=0;j<arr.length;j++){
+            var p=pts[arr[j]];
+            if(p.y>topY||p.y<botY) continue;
+            var dx=p.x-wx, dz=p.z-wz, lim=halfAtIdx(arr[j])+2.5;
+            if(dx*dx+dz*dz<lim*lim) return true;
+          }
+        }
+      }
+      return false;
+    }
     CITYBOX_MONACO.forEach(function(b,bi){
       var hh=b[5];
       var nseg=Math.max(1,Math.ceil(b[3]/28)); /* [v68] 分割＋フェンス内側チェック */
@@ -7248,6 +7275,7 @@ function buildLandmarks(theme){
         var fit=boxFit(A.x,A.z,A.h,b[3]/nseg,b[4],gy,hh); if(!fit) continue;
         /* [v124] モナコは高低差が大きく、建物の底が下の路面より最大21m浮いていた。
            上端はそのまま下へ30m伸ばし、斜面に建物が続く形にして浮きを消す */
+        if(intrudes125(fit.x,fit.z,A.h,(b[3]/nseg)*fit.s,b[4]*fit.s,gy+hh,gy-30)) continue; /* [v125] */
         var cy=gy+hh/2-15;
         pushBox122(cityGeo122[bi%cityPal122.length],fit.x,cy,fit.z,A.h,(b[3]/nseg)*fit.s,hh+30,b[4]*fit.s,12);
         pushBox122(roofGeo122[bi%roofPal122.length],fit.x,gy+hh+0.35,fit.z,A.h,(b[3]/nseg)*fit.s+0.9,0.7,b[4]*fit.s+0.9,12);
@@ -7404,6 +7432,169 @@ function buildLandmarks(theme){
         palmL.setMatrixAt(pi,dum123.matrix);
       });
       G.add(palmT); G.add(palmL);
+    }
+    /* [v125] ChatGPT生成のモナコ追加造形（カジノ広場の噴水・花壇・旗、ヘアピン崖状建物、
+       ボーリバージュ石垣、港のマスト・プランター、街路小物）を、実測と照らして修正して統合：
+       - ホテル棟は既存カジノ複合施設と重なるため除外、旗は手前へ
+       - ヘアピン建物は窓テクスチャ化＋路面食い込みガード＋スカート
+       - 石垣の斜面はコース側ではなく外側へ（符号修正）
+       - 港マストは水面高さ基準で沖へ、プランターはプールと重ならない位置へ
+       - 庇は浮かないよう小屋台形式に
+       - 最後にマテリアルごとに結合して描画回数を抑える */
+    {
+      var M125=new THREE.Group(); M125.name='Monaco_Additional_Landmarks'; G.add(M125);
+      var _matCache125={};
+      function mat125(c,r){ var k=c+':'+(r||0.85); if(!_matCache125[k]) _matCache125[k]=new THREE.MeshStandardMaterial({color:c,roughness:r||0.85}); return _matCache125[k]; }
+      var stone125=mat125(0xc9bba4), stoneDark125=mat125(0x827969), cream125=mat125(0xf0dfbd),
+          white125=mat125(0xf5eee0), roof125=mat125(0x77716a), green125=mat125(0x547b4b),
+          greenDark125=mat125(0x315d3a), flower125=mat125(0xd65c72), gold125=mat125(0xc6a45d),
+          red125=mat125(0xb83e36), trunk125=mat125(0x66503a);
+      var water125=new THREE.MeshStandardMaterial({color:0x75b9c5,roughness:0.2,metalness:0.25});
+      var boxGeo125=new THREE.BoxGeometry(1,1,1), sphereGeo125=new THREE.SphereGeometry(1,8,6);
+      function addBox125(parent,x,y,z,sx,sy,sz,material){
+        var o=new THREE.Mesh(boxGeo125,material);
+        o.position.set(x,y,z); o.scale.set(sx,sy,sz); parent.add(o); return o;
+      }
+      function addCyl125(parent,x,y,z,rt,rb,h,material){
+        var o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,10),material);
+        o.position.set(x,y,z); parent.add(o); return o;
+      }
+      function place125(frac,side,off){
+        var p=lmAt(frac,side,off);
+        var g=new THREE.Group();
+        g.position.set(p.x,p.y,p.z); g.rotation.y=p.h; M125.add(g);
+        return g;
+      }
+      /* 1. カジノ広場：噴水・花壇・旗 */
+      {
+        var g=place125(0.328,-1,22);
+        addCyl125(g,0,-2.5,0,5.2,5.2,6,stone125); /* スカート */
+        addCyl125(g,0,0.5,0,4.5,4.5,1,stone125);
+        addCyl125(g,0,1.15,0,4.1,4.1,0.35,white125);
+        addCyl125(g,0,1.34,0,3.75,3.75,0.08,water125);
+        addCyl125(g,0,2.1,0,0.65,0.85,1.5,gold125);
+        addCyl125(g,0,2.95,0,1.1,0.7,0.3,white125);
+        var jet125=new THREE.Mesh(new THREE.ConeGeometry(0.16,1.4,7),water125);
+        jet125.position.set(0,3.7,0); g.add(jet125);
+        for(var i125=0;i125<4;i125++){
+          var a125=i125*Math.PI/2+Math.PI/4;
+          var x125=Math.cos(a125)*8, z125=Math.sin(a125)*8;
+          addBox125(g,x125,-1.2,z125,4.5,3.6,3.2,stone125);
+          addBox125(g,x125,0.63,z125,3.9,0.08,2.7,green125);
+          for(var j125=0;j125<3;j125++){
+            var f125=new THREE.Mesh(sphereGeo125,j125%2?flower125:mat125(0xe5b35e));
+            f125.scale.set(0.55,0.35,0.55);
+            f125.position.set(x125-1+j125,0.95,z125); g.add(f125);
+          }
+        }
+        for(var fi125=0;fi125<3;fi125++){
+          var fg125=place125(0.320+fi125*0.008,-1,25);
+          addCyl125(fg125,0,2.5,0,0.07,0.07,13,gold125);
+          addBox125(fg125,1.1,8.5,0,2.2,1.4,0.08,fi125%2?white125:red125);
+        }
+      }
+      /* 2. ヘアピン内側の崖状建物群（窓テクスチャ＋食い込みガード＋スカート） */
+      {
+        var hairCols125=[0xe6c6a5,0xd8b99e,0xf0d9b8,0xc9b49b,0xe8d2bb];
+        for(var hi125=0;hi125<9;hi125++){
+          var hfrac125=0.392+hi125*0.002, hoff125=24+(hi125%3)*2;
+          var hp125=lmAt(hfrac125,-1,hoff125);
+          var hw125=9+(hi125%3)*2, hh125=16+(hi125%4)*4, hd125=8;
+          if(intrudes125(hp125.x,hp125.z,hp125.h,hw125,hd125,hp125.y+hh125,hp125.y-24)) continue;
+          var hg125=place125(hfrac125,-1,hoff125);
+          var hmat125=new THREE.MeshStandardMaterial({map:facade122,color:hairCols125[hi125%5],roughness:0.9});
+          addBox125(hg125,0,hh125/2-12,0,hw125,hh125+24,hd125,hmat125);
+          addBox125(hg125,0,hh125+0.3,0,hw125+0.5,0.6,hd125+0.5,roof125);
+          addBox125(hg125,0,5,hd125/2+0.45,hw125*0.75,0.18,0.9,white125);
+        }
+      }
+      /* 3. ボーリバージュ左側の石垣と斜面の木々 */
+      {
+        for(var wi125=0;wi125<12;wi125++){
+          var wfrac125=0.155+wi125*0.008;
+          var wg125=place125(wfrac125,-1,13);
+          addBox125(wg125,0,-2.5,0,13,10,2.2,stoneDark125);
+          addBox125(wg125,0,2.6,0,13.5,0.5,2.6,stone125);
+          var slope125=addBox125(wg125,0,-4,7,13,16,12,green125); /* 斜面は外側（+z）へ */
+          slope125.rotation.x=0.35;
+          for(var tj125=0;tj125<2;tj125++){
+            var tg125=place125(wfrac125+tj125*0.002,-1,23+tj125*4);
+            addCyl125(tg125,0,0,0,0.35,0.5,12,trunk125);
+            var crown125=new THREE.Mesh(sphereGeo125,greenDark125);
+            crown125.scale.set(3.2,4,3.2); crown125.position.set(0,7,0); tg125.add(crown125);
+          }
+        }
+      }
+      /* 4. 港沿い：マストの林・プランター・街路樹 */
+      {
+        for(var mi125=0;mi125<12;mi125++){
+          var mg125=place125(0.68+mi125*0.006,-1,72+(mi125%3)*14);
+          mg125.position.y=0.25; /* 水面基準 */
+          addCyl125(mg125,0,9,0,0.1,0.16,18,mat125(0x725d43));
+          var cross125=addCyl125(mg125,0,12,0,0.07,0.07,6,white125);
+          cross125.rotation.z=Math.PI/2;
+          addBox125(mg125,0,0.8,0,11,1.8,3.2,white125); /* 船体 */
+        }
+        for(var pi125=0;pi125<8;pi125++){
+          var pg125=place125(0.69+pi125*0.009,-1,12.5);
+          addBox125(pg125,0,-0.9,0,3,4.2,2,stone125);
+          addBox125(pg125,0,1.25,0,2.7,0.15,1.7,green125);
+          var shrub125=new THREE.Mesh(sphereGeo125,green125);
+          shrub125.scale.set(1.2,1.3,1.2); shrub125.position.y=2.1; pg125.add(shrub125);
+        }
+        for(var si125=0;si125<6;si125++){
+          var sg125=place125(0.72+si125*0.012,1,16);
+          addCyl125(sg125,0,1,0,0.3,0.4,14,mat125(0x876747));
+          var sc125=new THREE.Mesh(sphereGeo125,greenDark125);
+          sc125.scale.set(2.5,1.1,2.5); sc125.position.y=8; sg125.add(sc125);
+        }
+      }
+      /* 5. 街路の小屋台（庇付き、浮かない形式） */
+      {
+        var kioskFrac125=[0.075,0.12,0.27,0.35,0.375,0.54,0.60,0.80,0.87,0.91];
+        for(var ki125=0;ki125<kioskFrac125.length;ki125++){
+          [-1,1].forEach(function(side125){
+            if(kioskFrac125[ki125]>0.14&&kioskFrac125[ki125]<0.26&&side125<0) return; /* ボーリバージュ左は本物も空き */
+            var kg125=place125(kioskFrac125[ki125],side125,15);
+            addBox125(kg125,0,0.4,0,7,6.8,3.4,cream125); /* 本体（スカート込み） */
+            addBox125(kg125,0,4.1,-1.2,8,0.35,3.4,ki125%2?red125:cream125); /* 庇 */
+            addBox125(kg125,0,3.9,0,7.4,0.4,3.8,roof125);
+          });
+        }
+      }
+      /* マテリアルごとに結合（描画回数を抑える） */
+      M125.updateMatrixWorld(true);
+      var byMat125=new Map();
+      M125.traverse(function(o){
+        if(!o.isMesh) return;
+        var geo=o.geometry.clone().applyMatrix4(o.matrixWorld);
+        var key=o.material.uuid;
+        if(!byMat125.has(key)) byMat125.set(key,{mat:o.material,geos:[]});
+        byMat125.get(key).geos.push(geo);
+      });
+      while(M125.children.length) M125.remove(M125.children[0]);
+      byMat125.forEach(function(entry){
+        var pos=[],nor=[],uv=[],idx=[],base=0;
+        entry.geos.forEach(function(geo){
+          var p=geo.attributes.position, n=geo.attributes.normal, u=geo.attributes.uv;
+          for(var vi=0;vi<p.count;vi++){
+            pos.push(p.getX(vi),p.getY(vi),p.getZ(vi));
+            nor.push(n?n.getX(vi):0,n?n.getY(vi):1,n?n.getZ(vi):0);
+            uv.push(u?u.getX(vi):0,u?u.getY(vi):0);
+          }
+          if(geo.index){ for(var ii=0;ii<geo.index.count;ii++) idx.push(base+geo.index.getX(ii)); }
+          else { for(var ii2=0;ii2<p.count;ii2++) idx.push(base+ii2); }
+          base+=p.count;
+        });
+        var merged=new THREE.BufferGeometry();
+        merged.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        merged.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+        merged.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        merged.setIndex(idx);
+        var mm=new THREE.Mesh(merged,entry.mat);
+        mm.name='monacoExtra125'; mm.castShadow=true; mm.receiveShadow=true;
+        G.add(mm);
+      });
     }
   }
   if(theme==='spa'){
@@ -11697,7 +11888,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v124'; /* [v95] */
+var GAME_VERSION='v125'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
