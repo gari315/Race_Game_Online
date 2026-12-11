@@ -9821,7 +9821,18 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
   var w={target:target,mode:mode,rank:rank,cross:null,phase:'wait',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
   { /* [v113] 壊れた車が既にダート（グラベル／草地）の中にある時は、運ばずにその場で修理する */
     var _kind113=surfKindAt(r.pos.x, r.pos.z, idxS);
-    if(Math.abs(startLat)>=halfAtIdx(idxS)+0.5&&(_kind113==='gravel'||_kind113==='grass')){
+    var _onDirt121=(_kind113==='gravel'||_kind113==='grass');
+    if(!_onDirt121&&Math.abs(startLat)>=halfAtIdx(idxS)-1.5){ /* [v121] ダート判定を優しく（本人の指定）：車体の一部がダートにかかっていれば現地修理 */
+      var _sh121=Math.sin(r.heading), _ch121=Math.cos(r.heading);
+      var _pts121=[[2.2,0],[-2.2,0],[0,1.2],[0,-1.2],[2.2,1.2],[2.2,-1.2],[-2.2,1.2],[-2.2,-1.2]];
+      for(var _pi121=0;_pi121<_pts121.length&&!_onDirt121;_pi121++){
+        var _px121=r.pos.x+_sh121*_pts121[_pi121][0]+_ch121*_pts121[_pi121][1];
+        var _pz121=r.pos.z+_ch121*_pts121[_pi121][0]-_sh121*_pts121[_pi121][1];
+        var _pk121=surfKindAt(_px121,_pz121,idxS);
+        if(_pk121==='gravel'||_pk121==='grass') _onDirt121=true;
+      }
+    }
+    if(_onDirt121){
       w.phase='repair'; w.repairT=0; w.dirtProg=towStart; w.dirtSide=startLat>=0?1:-1; w.dirtLat=startLat; w.dir=1; w.tProg=towStart; w.tLat=startLat;
       w.crew110=dirtCrewBuild110();
       r._pitWait105=w; r._scPit103=true;
@@ -9830,7 +9841,7 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
       return;
     } }
   { /* [v107] 積載トラックが迎えに来る：140m手前のコース端に現れて、壊れた車の所まで走ってくる。車自体はその場で動かない */
-    w.tProg=towStart-140; w.tSpd=0; w.loadT=0; w.truckState='come';
+    w.tProg=towStart-45; w.tSpd=22; /* [v121] 運び始めるまでを約3倍速く（本人の指定）：出現位置を140m手前→45m手前、走りながら出現 */ w.loadT=0; w.truckState='come';
     var frSp=((w.tProg/LEN)%1+1)%1, spIdx=Math.floor(frSp*SAMPLES)%SAMPLES, sd0=COURSES[courseIdx].pitSide;
     var eM=Math.min(halfAtIdx(spIdx)+2.5, fenceOff85(spIdx,sd0)-1.75); if(eM<halfAtIdx(spIdx)-1.5) eM=halfAtIdx(spIdx)-1.5;
     w.tLat=sd0*eM;
@@ -9838,17 +9849,18 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
     w.truck=truckBuild107(); scene.add(w.truck); truckPlace107(w);
   }
   { /* [v109] 運ぶ先はピットではなく最寄りのダート（グラベル）。前後どちらでも近い方 */
-    var dIdx0=Math.floor(frac0*SAMPLES)%SAMPLES, spc9=LEN/SAMPLES, found9=null;
+    var dIdx0=Math.floor(frac0*SAMPLES)%SAMPLES, spc9=LEN/SAMPLES, found9=null, grass9=null; /* [v120] グラベルの無いコース（富士）向けに最寄りの草地も控える */
     for(var dd9=0; dd9<=900&&!found9; dd9+=2){
       var dirs9=dd9===0?[0]:[dd9,-dd9];
       for(var di9=0;di9<dirs9.length&&!found9;di9++){
         var cand9=((dIdx0+dirs9[di9])%SAMPLES+SAMPLES)%SAMPLES;
         for(var si9=0;si9<2&&!found9;si9++){ var sgn9=si9?-1:1;
           var cc9=sampleAt(cand9), nn9=normalAt(cand9), hl9=halfAtIdx(cand9)+4.2;
-          if(surfKindAt(cc9.x+nn9.x*sgn9*hl9, cc9.z+nn9.z*sgn9*hl9, cand9)==='gravel') found9={dProg:dirs9[di9]*spc9, side:sgn9, idx:cand9};
+          var _k120=surfKindAt(cc9.x+nn9.x*sgn9*hl9, cc9.z+nn9.z*sgn9*hl9, cand9); if(_k120==='gravel') found9={dProg:dirs9[di9]*spc9, side:sgn9, idx:cand9}; else if(_k120==='grass'&&!grass9) grass9={dProg:dirs9[di9]*spc9, side:sgn9, idx:cand9};
         }
       }
     }
+    if(!found9&&grass9) found9=grass9; /* [v120] グラベルが無ければ草地で修理 */
     if(found9){ w.dirtProg=towStart+found9.dProg; w.dirtSide=found9.side; w.dirtLat=found9.side*(halfAtIdx(found9.idx)+4.2);
       { /* [v113] トラックはダートの入口で止まらず、車（荷台の後ろに降りる）がダートの中に降りる位置まで進める */
         var _dir113=(found9.dProg>=0)?1:-1, _pl113=0;
@@ -9861,6 +9873,9 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
       var blk111=[]; racers.forEach(function(o){ var ow=o._pitWait105; if(ow&&ow.dirtProg!=null&&ow.phase!=='done'&&ow.dirtSide===w.dirtSide){ if((ow.dirtProg-towStart)*dirD>=-2&&(ow.dirtProg-w.dirtProg)*dirD<=13) blk111.push(ow.dirtProg); } }); /* [v111] 塞ぐのは「自分の壊れた位置より先で、自分の停車位置より手前」にある先行車だけ */
       if(blk111.length){ var eM111=dirD>0?Math.min.apply(null,blk111):Math.max.apply(null,blk111); w.dirtProg=eM111-dirD*13; w.dirtLat+=w.dirtSide*(blk111.length%2)*1.8; w.dirtSlot111=blk111.length; } }
     else { var sdF=COURSES[courseIdx].pitSide; w.dirtProg=towStart+80; w.dirtSide=sdF; w.dirtLat=sdF*(halfAtIdx(dIdx0)+3.6); }
+    { /* [v120] 修理地点がピットレーン区間（frac -0.035〜0.045・ピット側）に入ったらピット出口の先（frac 0.055）へずらす。モナコ・富士はグラベルが無く代替地点がピット内になることがあった */
+      var _df120=((w.dirtProg/LEN)%1+1)%1; if(_df120>0.5)_df120-=1;
+      if(w.dirtSide===COURSES[courseIdx].pitSide&&_df120>-0.035&&_df120<0.045) w.dirtProg+=(0.055-_df120)*LEN; }
     w.dir=(w.dirtProg>=towStart)?1:-1; w.turnT=0;
   }
   r._pitWait105=w;
@@ -9921,8 +9936,8 @@ function truckCap107(w){ /* 前の回収車・待機車に追いついて被ら�
 function truckApproach107(r, w, dt){ /* [v107] トラックが壊れた車の所まで走ってくる。車はその場で動かない */
   var LEN=TRACK_LEN, sd=COURSES[courseIdx].pitSide;
   var dist=w.towStartProg-7.5-w.tProg; /* [v110] 車の7.5m手前で止まり、荷台を後ろへ出して載せる */
-  var want=Math.max(0,Math.min(40, dist*1.6)); /* [v116] 回収開始を約2倍速に（本人の指定：まだ遅い） */
-  if(w.tSpd<want) w.tSpd=Math.min(want,w.tSpd+26*dt); else w.tSpd=Math.max(want,w.tSpd-45*dt); /* [v116] */
+  var want=Math.max(0,Math.min(38, Math.sqrt(90*Math.max(0,dist)))); /* [v121] ブレーキング曲線で最後まで速度を落とさず接近 */
+  if(w.tSpd<want) w.tSpd=Math.min(want,w.tSpd+50*dt); else w.tSpd=Math.max(want,w.tSpd-70*dt); /* [v121] */
   w.tProg=Math.min(w.tProg+w.tSpd*dt, w.towStartProg-7.5);
   var fr=((w.tProg/LEN)%1+1)%1, idx=Math.floor(fr*SAMPLES)%SAMPLES;
   var eM=Math.min(halfAtIdx(idx)+2.5, fenceOff85(idx,sd)-1.75); if(eM<halfAtIdx(idx)-1.5) eM=halfAtIdx(idx)-1.5;
@@ -9949,7 +9964,7 @@ function bedPoint110(w, lz){ /* [v110] 荷台ローカル座標 z → ワール�
   return { x:w.truck.position.x+lz2*sh, y:w.truck.position.y+ly2, z:w.truck.position.z+lz2*ch };
 }
 function truckLoad107(r, w, dt){ /* [v110] 実物の積載車の動き：荷台が後ろへスライドして傾き、車をウインチで引き上げてから、荷台ごと水平に戻る */
-  w.loadT+=dt/1.35; /* [v115] 積載を2倍速に（本人の指定） */ var u=Math.min(1,w.loadT); /* [v112] 積載は 4.4秒→2.7秒に短縮（トラックが止まってから車を乗せ終えるまでの待ちを減らす） */
+  w.loadT+=dt/0.7; /* [v121] 積載も約2倍速に */ var u=Math.min(1,w.loadT); /* [v112] 積載は 4.4秒→2.7秒に短縮（トラックが止まってから車を乗せ終えるまでの待ちを減らす） */
   var sm=function(x){ x=THREE.MathUtils.clamp(x,0,1); return x*x*(3-2*x); };
   var env=Math.min(sm(u/0.16), 1-sm((u-0.78)/0.22)); /* 荷台の出入り：最初に出て、最後に戻る */
   w.bedTilt=0.23*env; w.bedSlide=1.2*env;
@@ -9978,7 +9993,7 @@ function carriedMeshSync109(r){ /* [v109] 荷台の車の見た目をトラッ�
   }
 }
 function truckTurn109(r, w, dt){ /* [v109] ダートが後方にあるときは、載せたままその場で180度向きを変える */
-  w.turnT+=dt/1.8; var k=Math.min(1,w.turnT); k=k*k*(3-2*k);
+  w.turnT+=dt/0.9; /* [v121] 方向転換も2倍速に */ var k=Math.min(1,w.turnT); k=k*k*(3-2*k);
   w.tHeading=w.pathStartHeading+Math.PI*k;
   truckPlace107(w);
   var bp=pathPoint107(w.tProg, w.tLat), bpB2=bedPoint110(w,-1.15);
@@ -10068,12 +10083,12 @@ function truckUnload110(r, w, dt){ /* [v110] ダートで車を降ろす（積�
   r.vel.set(0,0,0); if(!r.isPlayer){ r.aiT=((pp.idx/SAMPLES)%1+1)%1; r._off=w.dirtLat; r._aiSpeed=0; }
   carriedMeshSync109(r);
   dirtCrewStep110(r, w, dt);
-  if(w.loadT>=1){ w.bedTilt=0; w.bedSlide=0; r._z=0; r._pitch=0; truckPlace107(w); w.phase='repair'; w.truckState='repair'; w.repairT=0; }
+  if(w.loadT>=1){ w.bedTilt=0; w.bedSlide=0; r._z=0; r._pitch=0; truckPlace107(w); w.phase='repair'; w.truckState='repair'; w.repairT=0; w.repairDur121=3.1; /* [v121] 降ろし1.9秒＋修理3.1秒＝現地修理と同じ5秒（本人の指定） */ }
 }
 function repairStep110(r, w, dt){ /* [v110] ダートで5秒修理する（整備士が作業する） */
   w.repairT=(w.repairT||0)+dt;
   dirtCrewStep110(r, w, dt);
-  if(w.repairT>=5) finishRepair110(r, w);
+  if(w.repairT>=(w.repairDur121||5)) finishRepair110(r, w); /* [v121] */
 }
 function finishRepair110(r, w){ /* [v110] 修理完了：その場から自分で走ってコースへ戻る（ピットへは行かない。順位はその時点のもの） */
   repairCarVisual104(r);
@@ -11419,7 +11434,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v119'; /* [v95] */
+var GAME_VERSION='v121'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
