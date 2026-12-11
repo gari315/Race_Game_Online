@@ -5445,19 +5445,19 @@ function fullSearch(pos){
 /* ============================== SCENE ============================== */
 var container=document.getElementById('game');
 var renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)); // [v5] 解像感アップ（上限2）
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5)); /* [v127] 最高品質 */ // [v5] 解像感アップ（上限2）
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap; // [v5] 影の縁を柔らかく
 if('outputColorSpace' in renderer&&THREE.SRGBColorSpace) renderer.outputColorSpace=THREE.SRGBColorSpace;
 else if(THREE.sRGBEncoding) renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.12; // [v5] 少し明るく、空と車体の階調を出す
+renderer.toneMappingExposure=1.18; /* [v126] */ // [v5] 少し明るく、空と車体の階調を出す
 container.appendChild(renderer.domElement);
 
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87b5d9);
-scene.fog=new THREE.Fog(0x9db8cc,300,4500); /* [v38] */
+scene.fog=new THREE.Fog(0xa8c4d8,500,6500); /* [v38][v126] 前方が見えるよう霧を遠くへ */
 var camera=new THREE.PerspectiveCamera(62,window.innerWidth/window.innerHeight,0.1,12000) /* [v38] km級サーキットの視程 */;
 camera.position.set(0,6,-14);
 
@@ -5481,9 +5481,9 @@ try{
 var sun=new THREE.DirectionalLight(0xfff2dd,1.35);
 sun.position.set(120,180,60);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048); // [v5] 影解像度を倍に（太陽はプレイヤーを追うので範囲は従来どおり狭く、密度が上がる）
+sun.shadow.mapSize.set(4096,4096); /* [v127] 最高品質 */ // [v5] 影解像度を倍に（太陽はプレイヤーを追うので範囲は従来どおり狭く、密度が上がる）
 sun.shadow.radius=4; sun.shadow.normalBias=0.02;
-sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;
+sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85; /* [v127] */
 sun.shadow.camera.near=100;sun.shadow.camera.far=380; sun.shadow.bias=-0.0004; // [v12] 深度範囲を絞って精度を上げる
 scene.add(sun); scene.add(sun.target);
 /* [v12] 太陽の追従：そのまま追うとシャドウマップの画素格子に対して中途半端な位置になり、
@@ -5504,7 +5504,7 @@ function updateSun(){
   sun.position.x+=dx; sun.position.y+=dy; sun.position.z+=dz;
   sun.target.position.x+=dx; sun.target.position.y+=dy; sun.target.position.z+=dz;
 }
-scene.add(new THREE.HemisphereLight(0xbfd9ee,0x3d4a35,0.75));
+scene.add(new THREE.HemisphereLight(0xbfd9ee,0x4a5a42,0.95)); /* [v126] 影側が真っ黒にならないよう底上げ */
 
 /* [v5] 空のドーム（グラデーション＋地平線の霞）、太陽のグロー、流れる雲で空気感を出す */
 (function(){
@@ -7093,17 +7093,39 @@ function buildLandmarks(theme){
        コースに接する市街地の建物73棟を、実測の位置・寸法・高さ（高さタグ優先、無いものは面積から推定）で配置し、
        街の壁として再現。カジノ広場の複合施設は個別造形。港の水面とヨットは従来要素を新ラインの位置で維持 */
     /* [v122] 景色の作り込み：窓格子テクスチャ＋パステル色のばらつきで「街の壁」に見せる（今の雰囲気のまま密度と質感を上げる） */
-    function facadeTex122(){ var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
-      g.fillStyle='#f6f1e4'; g.fillRect(0,0,256,256);
-      for(var ry=0;ry<4;ry++) for(var rx=0;rx<4;rx++){ var x=rx*64, y=ry*64;
-        g.fillStyle='rgba(120,100,80,0.35)'; g.fillRect(x,y+58,64,3); /* 階の境目 */
-        g.fillStyle='#e8e0cc'; g.fillRect(x+13,y+8,38,46); /* 窓枠 */
+    function facadeTex122(){ var c=document.createElement('canvas'); c.width=c.height=512; var g=c.getContext('2d');
+      /* [v127] 最高品質：512px、バルコニー・手すり・シャッター・汚れまで描き込む */
+      g.fillStyle='#f6f1e4'; g.fillRect(0,0,512,512);
+      for(var n127=0;n127<2600;n127++){ var v127=Math.random();
+        g.fillStyle=v127<0.5?'rgba(150,130,105,0.05)':'rgba(255,252,244,0.06)';
+        g.fillRect(Math.random()*512,Math.random()*512,3,3); }
+      for(var ry=0;ry<4;ry++) for(var rx=0;rx<4;rx++){ var x=rx*128, y=ry*128;
+        g.fillStyle='rgba(120,100,80,0.40)'; g.fillRect(x,y+116,128,5); /* 階の境目 */
+        g.fillStyle='rgba(90,75,60,0.18)'; g.fillRect(x,y+121,128,7); /* 庇の影 */
+        g.fillStyle='#e8e0cc'; g.fillRect(x+26,y+14,76,92); /* 窓枠 */
         var lit=((rx*7+ry*13)%5===0);
-        g.fillStyle=lit?'#7d94a8':'#2e3d4d'; g.fillRect(x+16,y+11,32,40); /* 窓ガラス */
-        g.fillStyle='rgba(255,255,255,0.55)'; g.fillRect(x+16,y+11,32,5);
-        g.fillStyle='#cbbfa4'; g.fillRect(x+11,y+54,42,4); /* 窓台 */
+        var grad127=g.createLinearGradient(x+32,y+20,x+96,y+100);
+        if(lit){ grad127.addColorStop(0,'#a8c2d4'); grad127.addColorStop(1,'#5d7d94'); }
+        else { grad127.addColorStop(0,'#46586a'); grad127.addColorStop(0.5,'#2e3d4d'); grad127.addColorStop(1,'#1f2a36'); }
+        g.fillStyle=grad127; g.fillRect(x+32,y+20,64,80); /* 窓ガラス */
+        g.fillStyle='rgba(255,255,255,0.35)'; g.fillRect(x+32,y+20,64,10);
+        g.fillStyle='rgba(255,255,255,0.14)';
+        g.beginPath(); g.moveTo(x+40,y+100); g.lineTo(x+72,y+20); g.lineTo(x+88,y+20); g.lineTo(x+56,y+100); g.fill();
+        g.fillStyle='#d8cdb2'; g.fillRect(x+61,y+20,6,80); /* 中央の桟 */
+        if((rx+ry)%2===0){ /* シャッター（半開き） */
+          g.fillStyle='rgba(140,150,145,0.85)'; g.fillRect(x+32,y+20,64,26);
+          g.fillStyle='rgba(70,80,78,0.5)';
+          for(var sl127=0;sl127<5;sl127++) g.fillRect(x+32,y+24+sl127*5,64,2);
+        }
+        g.fillStyle='#cbbfa4'; g.fillRect(x+22,y+106,84,7); /* 窓台 */
+        /* バルコニー：床スラブ＋手すり */
+        g.fillStyle='rgba(80,68,54,0.30)'; g.fillRect(x+14,y+118,100,6);
+        g.fillStyle='#b7a888'; g.fillRect(x+14,y+112,100,7);
+        g.fillStyle='rgba(60,58,60,0.85)';
+        g.fillRect(x+16,y+88,96,3);
+        for(var bl127=0;bl127<9;bl127++) g.fillRect(x+18+bl127*11,y+88,2.4,24);
       }
-      var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4;
+      var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
       if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
       return t; }
     var facade122=facadeTex122();
@@ -7515,8 +7537,7 @@ function buildLandmarks(theme){
           var wg125=place125(wfrac125,-1,13);
           addBox125(wg125,0,-2.5,0,13,10,2.2,stoneDark125);
           addBox125(wg125,0,2.6,0,13.5,0.5,2.6,stone125);
-          var slope125=addBox125(wg125,0,-4,7,13,16,12,green125); /* 斜面は外側（+z）へ */
-          slope125.rotation.x=0.35;
+          addBox125(wg125,0,3.4,3.2,13,1.6,2.4,greenDark125); /* [v126] 石垣の上の生け垣（巨大な緑壁は撤去） */
           for(var tj125=0;tj125<2;tj125++){
             var tg125=place125(wfrac125+tj125*0.002,-1,23+tj125*4);
             addCyl125(tg125,0,0,0,0.35,0.5,12,trunk125);
@@ -7586,6 +7607,31 @@ function buildLandmarks(theme){
           else { for(var ii2=0;ii2<p.count;ii2++) idx.push(base+ii2); }
           base+=p.count;
         });
+        /* [v126] 路面食い込み三角形の除去：頂点が中心線から半幅+3m以内で路面高さ付近にある三角形は捨てる。
+           折り返し区間（ラスカス等）で小屋台が別レッグの上に乗っていた問題への対処 */
+        var keepIdx=[], _grid126=_smpGrid125;
+        function vertIntrudes126(vx,vy,vz){
+          var gx=Math.floor(vx/25), gz=Math.floor(vz/25);
+          for(var ax=gx-1;ax<=gx+1;ax++) for(var az=gz-1;az<=gz+1;az++){
+            var arr=_grid126.get(ax+':'+az); if(!arr) continue;
+            for(var j=0;j<arr.length;j++){
+              var p=pts[arr[j]];
+              if(vy<p.y-2||vy>p.y+14) continue;
+              var dx=p.x-vx, dz=p.z-vz, lim=halfAtIdx(arr[j])+3;
+              if(dx*dx+dz*dz<lim*lim) return true;
+            }
+          }
+          return false;
+        }
+        for(var ti126=0;ti126<idx.length;ti126+=3){
+          var bad126=false;
+          for(var k126=0;k126<3;k126++){
+            var vi126=idx[ti126+k126];
+            if(vertIntrudes126(pos[vi126*3],pos[vi126*3+1],pos[vi126*3+2])){ bad126=true; break; }
+          }
+          if(!bad126) keepIdx.push(idx[ti126],idx[ti126+1],idx[ti126+2]);
+        }
+        idx=keepIdx;
         var merged=new THREE.BufferGeometry();
         merged.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
         merged.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
@@ -9644,7 +9690,7 @@ function applyCarVisual(r,dt,lat){
   /* [v123] AI車はカメラから70m超で間引きジオメトリに差し替え（影の描画も一緒に軽くなる） */
   if(!r.isPlayer&&r.mesh.userData.bodyLodGeo123){
     var _d123=r.pos.distanceToSquared(camera.position);
-    var _far123=_d123>4900;
+    var _far123=_d123>1000000; /* [v127] 最高品質：AI車も常に精密モデル（実質LOD無効） */
     if(_far123!==r.mesh.userData.lodFar123){
       r.mesh.userData.lodFar123=_far123;
       if(r.mesh.userData.bodyMesh) r.mesh.userData.bodyMesh.geometry=_far123?r.mesh.userData.bodyLodGeo123:r.mesh.userData.bodyGeo;
@@ -11888,7 +11934,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v125'; /* [v95] */
+var GAME_VERSION='v127'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
