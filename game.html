@@ -5504,7 +5504,8 @@ function updateSun(){
   sun.position.x+=dx; sun.position.y+=dy; sun.position.z+=dz;
   sun.target.position.x+=dx; sun.target.position.y+=dy; sun.target.position.z+=dz;
 }
-scene.add(new THREE.HemisphereLight(0xbfd9ee,0x4a5a42,0.95)); /* [v126] 影側が真っ黒にならないよう底上げ */
+scene.add(new THREE.HemisphereLight(0xbfd9ee,0x55684c,1.25)); /* [v132] 車が暗く見える問題への対策 */
+scene.add(new THREE.AmbientLight(0xffffff,0.32)); /* [v132] 影の中でも車が見える補助光 */ /* [v126] 影側が真っ黒にならないよう底上げ */
 
 /* [v5] 空のドーム（グラデーション＋地平線の霞）、太陽のグロー、流れる雲で空気感を出す */
 (function(){
@@ -5775,9 +5776,9 @@ function hole97At(i,sd){ /* [v97] その行がカメラホール内か */
 function fenceTexture97(lineColor,postColor){ /* [v102] fenceTexture と同じ描画パラメータ（目9px・線幅1.2・水平ケーブル）。支柱帯は実支柱と二重になるため廃止（postColor 引数は互換のため残す） */
   var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
   g.clearRect(0,0,256,256);
-  g.strokeStyle=lineColor; g.lineWidth=1.2;
+  g.strokeStyle=lineColor; g.lineWidth=0.55; /* [v132] 網を細く */
   for(var d=-256;d<512;d+=9){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
-  g.strokeStyle=lineColor; g.lineWidth=2.2;
+  g.strokeStyle=lineColor; g.lineWidth=1.0; /* [v132] */
   [2,86,170,254].forEach(function(y){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); });
   var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
@@ -5967,9 +5968,9 @@ function buildRunoff(){
 function fenceTexture(){ /* [v102] 本物のオンボードと比較して作り替え：実物の金網は目が細かくほぼ透明に見えるため、目を 18px→9px（沿線約0.14m）・線幅 2→1.2 にし、テクスチャ内の支柱帯（実支柱と二重になる）と上下帯を削除。代わりに実物にある水平ケーブルを3本入れた。[v90] の v80 パラメータ復帰は本件で置き換え */
   var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
   g.clearRect(0,0,256,256);
-  g.strokeStyle='rgba(205,212,218,0.95)'; g.lineWidth=1.2;
+  g.strokeStyle='rgba(205,212,218,0.62)'; g.lineWidth=0.55; /* [v132] 網を細く、奥が見えるように */
   for(var d=-256;d<512;d+=9){ g.beginPath(); g.moveTo(d,0); g.lineTo(d+256,256); g.stroke(); g.beginPath(); g.moveTo(d+256,0); g.lineTo(d,256); g.stroke(); }
-  g.strokeStyle='rgba(190,196,202,0.9)'; g.lineWidth=2.2;
+  g.strokeStyle='rgba(190,196,202,0.55)'; g.lineWidth=1.0; /* [v132] */
   [2,86,170,254].forEach(function(y){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); });
   var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
@@ -6007,7 +6008,7 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
   var wallMat=new THREE.MeshStandardMaterial({map:wallTexture85(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide});
   wallMat.userData.kind='wall85';
   var capMat=new THREE.MeshStandardMaterial({color:0x8f9296,roughness:0.6,metalness:0.3,side:THREE.DoubleSide});
-  var fenceMat=new THREE.MeshStandardMaterial({map:fenceTexture(),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); /* [v90] alphaTest・roughness・metalness も v80 の値に復帰（alphaTest 0.32 は遠距離で金網テクセルが間引かれベール化を抑える） */
+  var fenceMat=new THREE.MeshStandardMaterial({map:fenceTexture(),alphaTest:0.06,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); /* [v90] alphaTest・roughness・metalness も v80 の値に復帰（alphaTest 0.32 は遠距離で金網テクセルが間引かれベール化を抑える） */
   fenceMat.userData.kind='fence';
   var railMat=new THREE.MeshStandardMaterial({map:railTexture102(),roughness:0.38,metalness:0.5,side:THREE.DoubleSide}); /* [v102] 波板テクスチャ */ /* [v90] ガードレール上段の色・質感を v80 の railTop に復帰（[v88] の一段配色から変更） */
   railMat.userData.kind='rail88';
@@ -6019,8 +6020,8 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
   tecMat.userData.kind='tecpro88';
   var fenceMat97G=null, fenceMat97B=null, spongeMat97=null, tireMat97=null; /* [v97] 鈴鹿専用マテリアル（緑／黒の金網、スポンジ、タイヤ質感） */
   if(courseIdx===0){
-    fenceMat97G=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(96,150,105,0.95)','#3f5a44'),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97G.userData.kind='fence97';
-    fenceMat97B=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(52,55,58,0.95)','#26282a'),alphaTest:0.15,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97B.userData.kind='fence97';
+    fenceMat97G=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(96,150,105,0.95)','#3f5a44'),alphaTest:0.06,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97G.userData.kind='fence97';
+    fenceMat97B=new THREE.MeshStandardMaterial({map:fenceTexture97('rgba(52,55,58,0.95)','#26282a'),alphaTest:0.06,roughness:0.6,metalness:0.3,side:THREE.DoubleSide}); fenceMat97B.userData.kind='fence97';
   }
   spongeMat97=new THREE.MeshStandardMaterial({color:0xd8cf9e,roughness:0.9,metalness:0.0,side:THREE.DoubleSide}); spongeMat97.userData.kind='sponge97'; /* [v99] スポンジ／タイヤ素材は全コースで生成 */
   tireMat97=new THREE.MeshStandardMaterial({map:tyreTex97(),roughness:0.95,metalness:0.0,side:THREE.DoubleSide}); tireMat97.userData.kind='tire97';
@@ -7472,13 +7473,13 @@ function buildLandmarks(theme){
       var fairRoofM129=new THREE.MeshStandardMaterial({color:0x9a7a5e,roughness:0.9});
       for(var fs129=0;fs129<10;fs129++){
         var ff129=0.462+(0.532-0.462)*(fs129+0.5)/10;
-        var fA129=lmAt(ff129,1,6);
+        var fA129=lmAt(ff129,1,13); /* [v132] 貫通防止：中心を外側へ */
         var fh129=17+((fs129*7)%3)*3;
-        var fb129=new THREE.Mesh(new THREE.BoxGeometry(24,fh129,34),fairM129);
+        var fb129=new THREE.Mesh(new THREE.BoxGeometry(24,fh129,20),fairM129); /* [v132] 幅34→20 */
         fb129.name='fairmont129';
         fb129.position.set(fA129.x,fA129.y+wallH129+fh129/2-0.5,fA129.z);
-        fb129.rotation.y=fA129.h; fb129.castShadow=true; fb129.receiveShadow=true; G.add(fb129);
-        var fr129=new THREE.Mesh(new THREE.BoxGeometry(24.8,0.8,34.8),fairRoofM129);
+        fb129.rotation.y=fA129.h; fb129.castShadow=false; fb129.receiveShadow=true; G.add(fb129); /* [v132] トンネル内の車を影で真っ黒にしない */
+        var fr129=new THREE.Mesh(new THREE.BoxGeometry(24.8,0.8,20.8),fairRoofM129); /* [v132] */
         fr129.position.set(fA129.x,fA129.y+wallH129+fh129-0.1,fA129.z);
         fr129.rotation.y=fA129.h; G.add(fr129);
       }
@@ -7489,13 +7490,13 @@ function buildLandmarks(theme){
         var lintel=new THREE.Mesh(new THREE.BoxGeometry(2.4,3.2,halfp*2+10),fairM129);
         lintel.name='tunnelPortal129';
         lintel.position.set(Ap.x,Ap.y+wallH129+1.4,Ap.z); lintel.rotation.y=Ap.h;
-        lintel.castShadow=true; G.add(lintel);
+        lintel.castShadow=false; G.add(lintel); /* [v132] */
         [-1,1].forEach(function(sd){
           var Pp=lmAt(fp,sd,halfp+4.6);
           var pillar=new THREE.Mesh(new THREE.BoxGeometry(2.4,wallH129+3,3.2),fairM129);
           pillar.name='tunnelPortal129';
           pillar.position.set(Pp.x,Ap.y+(wallH129+3)/2-0.6,Pp.z); pillar.rotation.y=Ap.h;
-          pillar.castShadow=true; G.add(pillar);
+          pillar.castShadow=false; G.add(pillar); /* [v132] */
         });
       });
     }
@@ -7507,9 +7508,10 @@ function buildLandmarks(theme){
         var A=lmAt(fr,sd,off);
         var gy=groundHeightAt(A.x,A.z);
         if(Math.abs(A.y-gy)>6) gy=A.y-1.5;
-        var m=new THREE.Mesh(new THREE.BoxGeometry(len,h+24,wid),
+        if(intrudes125(A.x,A.z,A.h,len,wid,gy+h,gy-40)) return null; /* [v132] 別区間の路面への食い込み・貫通を防ぐ */
+        var m=new THREE.Mesh(new THREE.BoxGeometry(len,h+40,wid),
           new THREE.MeshStandardMaterial({map:facade122,color:color,roughness:0.88}));
-        m.name=name; m.position.set(A.x,gy+h/2-12,A.z); m.rotation.y=A.h;
+        m.name=name; m.position.set(A.x,gy+h/2-20,A.z); m.rotation.y=A.h; /* [v132] スカート延長で浮き防止 */
         m.castShadow=true; m.receiveShadow=true; G.add(m);
         if(roofColor){
           /* マンサード風の暗い屋根（台形） */
@@ -10541,12 +10543,35 @@ function pitWaitStart105(r, isFault){ /* [v106] 大クラッシュした車は�
   var LEN=TRACK_LEN, sf=pitSlotFrac106(slot);
   var frac0=((towStart/LEN)%1+1)%1;
   var delta=(((sf-frac0)%1)+1)%1*LEN;
-  var idxS=Math.floor(frac0*SAMPLES)%SAMPLES, cS=sampleAt(idxS), nS=normalAt(idxS);
+  /* [v131] スパ左ダートで現地修理にならず遠くへ運ばれた問題：横転中はr.idxが
+     止まった位置とずれるため、実位置から最も近いサンプルを全域探索で求め直す */
+  var idxS=Math.floor(frac0*SAMPLES)%SAMPLES;
+  { var _bd131=1e18;
+    for(var _si131=0;_si131<SAMPLES;_si131+=4){
+      var _sp131=sampleAt(_si131);
+      var _dd131=(_sp131.x-r.pos.x)*(_sp131.x-r.pos.x)+(_sp131.z-r.pos.z)*(_sp131.z-r.pos.z);
+      if(_dd131<_bd131){ _bd131=_dd131; idxS=_si131; }
+    }
+    for(var _sj131=-4;_sj131<=4;_sj131++){
+      var _sk131=((idxS+_sj131)%SAMPLES+SAMPLES)%SAMPLES;
+      var _sp132=sampleAt(_sk131);
+      var _dd132=(_sp132.x-r.pos.x)*(_sp132.x-r.pos.x)+(_sp132.z-r.pos.z)*(_sp132.z-r.pos.z);
+      if(_dd132<_bd131){ _bd131=_dd132; idxS=_sk131; }
+    }
+    var _ts131=Math.floor(towStart/LEN0)*LEN0+(idxS/SAMPLES)*LEN0;
+    if(_ts131<towStart-LEN0/2)_ts131+=LEN0; else if(_ts131>towStart+LEN0/2)_ts131-=LEN0;
+    towStart=_ts131; frac0=((towStart/LEN)%1+1)%1;
+    delta=(((sf-frac0)%1)+1)%1*LEN;
+  }
+  var cS=sampleAt(idxS), nS=normalAt(idxS);
   var startLat=(r.pos.x-cS.x)*nS.x+(r.pos.z-cS.z)*nS.z; /* [v106] 止まった位置の横オフセット。運び始めはここから滑らかに端へ寄せる */
   var w={target:target,mode:mode,rank:rank,cross:null,phase:'wait',fault:!!isFault,slot:slot,towProg:towStart,boxProg:towStart+delta,exProg:0,exSpd:0,_tPrev:null,_tSpd:30,holdProg:0,endProg:0,startLat:startLat,towStartProg:towStart,startHeading:r.heading,startPos:{x:r.pos.x,y:r.pos.y,z:r.pos.z}};
   { /* [v113] 壊れた車が既にダート（グラベル／草地）の中にある時は、運ばずにその場で修理する */
     var _kind113=surfKindAt(r.pos.x, r.pos.z, idxS);
     var _onDirt121=(_kind113==='gravel'||_kind113==='grass');
+    /* [v131] コース端の外（半幅+0.5m超）で止まった車は、路面種別の判定によらず
+       その場で修理する。アスファルトランオフや判定の隙間で遠くへ運ばれるのを防ぐ */
+    if(Math.abs(startLat)>=halfAtIdx(idxS)+0.5) _onDirt121=true;
     if(!_onDirt121&&Math.abs(startLat)>=halfAtIdx(idxS)-1.5){ /* [v121] ダート判定を優しく（本人の指定）：車体の一部がダートにかかっていれば現地修理 */
       var _sh121=Math.sin(r.heading), _ch121=Math.cos(r.heading);
       var _pts121=[[2.2,0],[-2.2,0],[0,1.2],[0,-1.2],[2.2,1.2],[2.2,-1.2],[-2.2,1.2],[-2.2,-1.2]];
@@ -12159,7 +12184,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v130'; /* [v95] */
+var GAME_VERSION='v132'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
