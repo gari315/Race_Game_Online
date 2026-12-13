@@ -7289,6 +7289,7 @@ function buildLandmarks(theme){
       return false;
     }
     CITYBOX_MONACO.forEach(function(b,bi){
+      if(b[0]>0.450&&b[0]<0.545) return; /* [v129] トンネル区間はフェアモント一体型 */
       var hh=b[5];
       var nseg=Math.max(1,Math.ceil(b[3]/28)); /* [v68] 分割＋フェンス内側チェック */
       for(var sg=0;sg<nseg;sg++){
@@ -7317,6 +7318,7 @@ function buildLandmarks(theme){
        向きに小さなばらつきを付け、コースに沿った一列配置の単調さを消す */
     CITYBOX_MONACO.forEach(function(b,bi){
       if(bi%2===1) return;
+      if(b[0]>0.440&&b[0]<0.555) return; /* [v129] トンネル区間の後列も置かない */
       var hh=b[5]*0.85+6;
       var A=lmAt(b[0],b[1],b[2]+24);
       var gy=groundHeightAt(A.x,A.z);
@@ -7376,14 +7378,29 @@ function buildLandmarks(theme){
       bx122(ms122,150,14,26,concM122,0,-7,2); /* [v124] 浮き防止スカート */
       fitGroup(ms122,0.0,1);
     }
-    var W=lmAt(0.78,-1,235);
-    var water=new THREE.Mesh(new THREE.PlaneGeometry(620,340),new THREE.MeshStandardMaterial({color:0x2a6db0,roughness:0.35,metalness:0.1}));
-    water.rotation.x=-Math.PI/2; water.rotation.z=W.h; water.position.set(W.x,0.25,W.z); G.add(water);
+    /* [v129] 港：出口〜シケイン〜タバック〜プールの左側は港（水面＋岸壁）。
+       コースの曲線に沿った水面リボンで、建物や壁で塞がない */
+    {
+      var waterM129=new THREE.MeshStandardMaterial({color:0x1f6fae,roughness:0.22,metalness:0.15,side:THREE.DoubleSide});
+      var pos129=[],idx129=[];
+      var HSTEPS=70;
+      for(var hi129=0;hi129<=HSTEPS;hi129++){
+        var hfr129=0.515+(0.86-0.515)*hi129/HSTEPS;
+        var hin129=hfr129<0.64?17:(hfr129<0.68?17+(hfr129-0.64)/0.04*27:44);
+        var hA129=lmAt(hfr129,-1,hin129), hB129=lmAt(hfr129,-1,170);
+        pos129.push(hA129.x,0.25,hA129.z,hB129.x,0.25,hB129.z);
+        if(hi129<HSTEPS){ var hb129=hi129*2; idx129.push(hb129,hb129+1,hb129+2,hb129+1,hb129+3,hb129+2); }
+      }
+      var hg129=new THREE.BufferGeometry();
+      hg129.setAttribute('position',new THREE.Float32BufferAttribute(pos129,3));
+      hg129.setIndex(idx129); hg129.computeVertexNormals();
+      var harbor129=new THREE.Mesh(hg129,waterM129); harbor129.name='harbor129'; G.add(harbor129);
+    }
     /* [v122] 港のヨット群：船体＋キャビン＋マスト */
     var boatM=new THREE.MeshStandardMaterial({color:0xf6f6f6,roughness:0.5});
     var mastM122=new THREE.MeshStandardMaterial({color:0x8a8d90,roughness:0.6});
     for(var bo=0;bo<11;bo++){
-      var BB=lmAt(0.60+bo*0.026,-1,95+((bo*67)%140));
+      var BB=lmAt(0.535+bo*0.028,-1,34+((bo*67)%70)); /* [v129] ヨットを港の近くへ */
       var yg122=new THREE.Group(); yg122.name='yacht122';
       yg122.position.set(BB.x,0.25,BB.z); yg122.rotation.y=BB.h+0.4+(bo%3)*0.35; G.add(yg122);
       var hull122=new THREE.Mesh(new THREE.BoxGeometry(13,2.4,3.8),boatM); hull122.position.y=1.0; yg122.add(hull122);
@@ -7391,41 +7408,95 @@ function buildLandmarks(theme){
       var mast122=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,11,6),mastM122);
       mast122.position.set(2.6,7.4,0); yg122.add(mast122);
     }
-    /* [v123] 本物との乖離修正：トンネル（ポルティエ〜シケイン間、実物約140m） */
+    /* [v129] トンネル作り直し（本人の実機写真判定を受けて全面改修）：
+       実物はフェアモント・ホテルの真下を通り、上の建物はホテルと一体。
+       壁・天井・照明は中心線に沿った連続リボンで作り、板の寄せ集めの隙間をなくす */
     {
-      var tunWallM=new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:0.95});
-      var tunRoofM=new THREE.MeshStandardMaterial({color:0x6e7276,roughness:0.95});
-      var tunLightM=new THREE.MeshBasicMaterial({color:0xffe9b8});
-      var tunStore={wall:[],roof:[],light:[]};
-      var F0=0.472, F1=0.518, SEG=26;
-      for(var ti=0;ti<SEG;ti++){
-        var fa=F0+(F1-F0)*ti/SEG, fb=F0+(F1-F0)*(ti+1)/SEG, fm=(fa+fb)/2;
-        var idxm=Math.floor(fm*SAMPLES)%SAMPLES;
-        var A=lmAt(fm,0,0), half=halfAtIdx(idxm), segLen=(fb-fa)*TRACK_LEN+0.6;
-        var wallOff=half+3.4, wallH=7.6;
-        [-1,1].forEach(function(sd){
-          var Wp=lmAt(fm,sd,wallOff);
-          var wm=new THREE.Mesh(new THREE.BoxGeometry(segLen,wallH,0.8),tunWallM);
-          wm.name='tunnelWall123'; wm.position.set(Wp.x,A.y+wallH/2-0.4,Wp.z); wm.rotation.y=A.h;
-          wm.receiveShadow=true; G.add(wm);
-        });
-        var rm=new THREE.Mesh(new THREE.BoxGeometry(segLen,0.9,wallOff*2+1.6),tunRoofM);
-        rm.name='tunnelRoof123'; rm.position.set(A.x,A.y+wallH+0.05,A.z); rm.rotation.y=A.h;
-        rm.castShadow=true; rm.receiveShadow=true; G.add(rm);
-        [-0.45,0.45].forEach(function(lf){
-          var Lp=lmAt(fm,1,half*lf*2*0.5);
-          var lm2=new THREE.Mesh(new THREE.BoxGeometry(segLen*0.92,0.12,0.5),tunLightM);
-          lm2.name='tunnelLight123'; lm2.position.set(Lp.x,A.y+wallH-0.55,Lp.z); lm2.rotation.y=A.h; G.add(lm2);
-        });
+      function strip129(f0,f1,steps,ptFn,mat,name){
+        var pos=[],nor=[],uv=[],idx=[];
+        for(var i=0;i<=steps;i++){
+          var fr=f0+(f1-f0)*i/steps;
+          var pr=ptFn(fr);
+          pos.push(pr[0][0],pr[0][1],pr[0][2],pr[1][0],pr[1][1],pr[1][2]);
+          nor.push(0,1,0,0,1,0);
+          uv.push(fr*TRACK_LEN/12,0,fr*TRACK_LEN/12,1);
+          if(i<steps){ var b0=i*2; idx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2); }
+        }
+        var g=new THREE.BufferGeometry();
+        g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+        g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        g.setIndex(idx); g.computeVertexNormals();
+        var m=new THREE.Mesh(g,mat); m.name=name; m.receiveShadow=true; G.add(m); return m;
       }
-      /* 入口・出口のポータル（フェアモントの建物が上に載る見た目） */
-      [F0,F1].forEach(function(fp){
+      var wallC129=document.createElement('canvas'); wallC129.width=256; wallC129.height=128;
+      var wg129=wallC129.getContext('2d');
+      wg129.fillStyle='#8f959a'; wg129.fillRect(0,0,256,128);
+      for(var wp129=0;wp129<4;wp129++){
+        wg129.fillStyle='rgba(60,64,68,0.55)'; wg129.fillRect(wp129*64,0,3,128);
+        wg129.fillStyle='rgba(255,255,255,0.10)'; wg129.fillRect(wp129*64+3,0,26,128);
+      }
+      wg129.fillStyle='#1d4e89'; wg129.fillRect(0,104,256,24); /* 下部の青帯 */
+      wg129.fillStyle='rgba(40,42,46,0.35)'; wg129.fillRect(0,0,256,10);
+      var wallTex129=new THREE.CanvasTexture(wallC129);
+      wallTex129.wrapS=wallTex129.wrapT=THREE.RepeatWrapping;
+      if(THREE.SRGBColorSpace) wallTex129.colorSpace=THREE.SRGBColorSpace;
+      var tunWallM129=new THREE.MeshStandardMaterial({map:wallTex129,roughness:0.95,side:THREE.DoubleSide});
+      var tunRoofM129=new THREE.MeshStandardMaterial({color:0x565a5e,roughness:0.95,side:THREE.DoubleSide});
+      var tunLightM129=new THREE.MeshBasicMaterial({color:0xfff0c4,side:THREE.DoubleSide});
+      var TF0=0.470, TF1=0.520, wallH129=7.4;
+      [-1,1].forEach(function(sd){
+        strip129(TF0,TF1,60,function(fr){
+          var idx=Math.floor(fr*SAMPLES)%SAMPLES;
+          var off=halfAtIdx(idx)+3.2;
+          var A=lmAt(fr,sd,off);
+          return [[A.x,A.y-0.6,A.z],[A.x,A.y+wallH129,A.z]];
+        },tunWallM129,'tunnelWall129');
+      });
+      strip129(TF0,TF1,60,function(fr){
+        var idx=Math.floor(fr*SAMPLES)%SAMPLES;
+        var off=halfAtIdx(idx)+3.2;
+        var L=lmAt(fr,-1,off), R=lmAt(fr,1,off);
+        return [[L.x,L.y+wallH129,L.z],[R.x,R.y+wallH129,R.z]];
+      },tunRoofM129,'tunnelRoof129');
+      [-0.42,0.42].forEach(function(lf){
+        strip129(TF0,TF1,60,function(fr){
+          var idx=Math.floor(fr*SAMPLES)%SAMPLES;
+          var off=halfAtIdx(idx)*lf*2;
+          var A=lmAt(fr,1,off), B=lmAt(fr,1,off+0.55);
+          return [[A.x,A.y+wallH129-0.35,A.z],[B.x,B.y+wallH129-0.35,B.z]];
+        },tunLightM129,'tunnelLight129');
+      });
+      /* フェアモント・ホテル：トンネルの上に一体で載る大きな建物（曲線に沿って分割） */
+      var fairM129=new THREE.MeshStandardMaterial({map:facade122,color:0xf0e2c8,roughness:0.9});
+      var fairRoofM129=new THREE.MeshStandardMaterial({color:0x9a7a5e,roughness:0.9});
+      for(var fs129=0;fs129<10;fs129++){
+        var ff129=0.462+(0.532-0.462)*(fs129+0.5)/10;
+        var fA129=lmAt(ff129,1,6);
+        var fh129=17+((fs129*7)%3)*3;
+        var fb129=new THREE.Mesh(new THREE.BoxGeometry(24,fh129,34),fairM129);
+        fb129.name='fairmont129';
+        fb129.position.set(fA129.x,fA129.y+wallH129+fh129/2-0.5,fA129.z);
+        fb129.rotation.y=fA129.h; fb129.castShadow=true; fb129.receiveShadow=true; G.add(fb129);
+        var fr129=new THREE.Mesh(new THREE.BoxGeometry(24.8,0.8,34.8),fairRoofM129);
+        fr129.position.set(fA129.x,fA129.y+wallH129+fh129-0.1,fA129.z);
+        fr129.rotation.y=fA129.h; G.add(fr129);
+      }
+      /* 入口・出口ポータル：開口部の上だけに梁（路面を塞ぐ板は置かない） */
+      [TF0,TF1].forEach(function(fp){
         var idxp=Math.floor(fp*SAMPLES)%SAMPLES;
         var Ap=lmAt(fp,0,0), halfp=halfAtIdx(idxp);
-        var portal=new THREE.Mesh(new THREE.BoxGeometry(2.2,11,halfp*2+9),
-          new THREE.MeshStandardMaterial({map:facade122,color:0xeed9b8,roughness:0.9}));
-        portal.name='tunnelPortal123'; portal.position.set(Ap.x,Ap.y+9.6,Ap.z); portal.rotation.y=Ap.h;
-        portal.castShadow=true; G.add(portal);
+        var lintel=new THREE.Mesh(new THREE.BoxGeometry(2.4,3.2,halfp*2+10),fairM129);
+        lintel.name='tunnelPortal129';
+        lintel.position.set(Ap.x,Ap.y+wallH129+1.4,Ap.z); lintel.rotation.y=Ap.h;
+        lintel.castShadow=true; G.add(lintel);
+        [-1,1].forEach(function(sd){
+          var Pp=lmAt(fp,sd,halfp+4.6);
+          var pillar=new THREE.Mesh(new THREE.BoxGeometry(2.4,wallH129+3,3.2),fairM129);
+          pillar.name='tunnelPortal129';
+          pillar.position.set(Pp.x,Ap.y+(wallH129+3)/2-0.6,Pp.z); pillar.rotation.y=Ap.h;
+          pillar.castShadow=true; G.add(pillar);
+        });
       });
     }
     /* [v123] プール複合施設（水色のプール＋白い建物）とKスタンド、ヤシ並木、ラスカスの建物 */
@@ -12022,7 +12093,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v128'; /* [v95] */
+var GAME_VERSION='v129'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
