@@ -5481,7 +5481,7 @@ try{
 var sun=new THREE.DirectionalLight(0xfff2dd,1.35);
 sun.position.set(120,180,60);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048); /* [v128] カクつき解消のため戻す */ // [v5] 影解像度を倍に（太陽はプレイヤーを追うので範囲は従来どおり狭く、密度が上がる）
+sun.shadow.mapSize.set(1024,1024); /* [v133] 試作判定：影を軽くして60fpsを保つ */ // [v5] 影解像度を倍に（太陽はプレイヤーを追うので範囲は従来どおり狭く、密度が上がる）
 sun.shadow.radius=4; sun.shadow.normalBias=0.02;
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=85;sun.shadow.camera.bottom=-85; /* [v127] */
 sun.shadow.camera.near=100;sun.shadow.camera.far=380; sun.shadow.bias=-0.0004; // [v12] 深度範囲を絞って精度を上げる
@@ -5601,7 +5601,7 @@ function buildRibbon(halfW,y,mat,vScale){
   var m=new THREE.Mesh(geo,mat); m.receiveShadow=true; return m;
 }
 var roadTex=makeRoadTexture(); // [v5] 同じ絵を bump にも使い、アスファルトの凹凸を光で拾わせる
-var roadMat=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:0.12,roughness:0.9,metalness:0.0,envMapIntensity:0.3,side:THREE.DoubleSide}); // [v102] 実物の乾いたアスファルトはほぼマット（[v6] の濡れツヤは実物と違うため廃止）
+var roadMat=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:0.12,envMapIntensity:1.0,roughness /* [v133] 道路は環境反射あり */:0.9,metalness:0.0,envMapIntensity:0.3,side:THREE.DoubleSide}); // [v102] 実物の乾いたアスファルトはほぼマット（[v6] の濡れツヤは実物と違うため廃止）
 var shoulderMat=new THREE.MeshStandardMaterial({color:0xc9b98f,roughness:1,side:THREE.DoubleSide});
 /* [v4] 路面リボンの scene 追加は buildTrackScene() 側で行う（コース切替で作り直すため） */
 
@@ -7127,12 +7127,36 @@ function buildLandmarks(theme){
         g.fillRect(x+16,y+88,96,3);
         for(var bl127=0;bl127<9;bl127++) g.fillRect(x+18+bl127*11,y+88,2.4,24);
       }
+      /* [v133] 試作v2の質感：壁の汚れの垂れ、階ごとの陰影、1階店舗帯 */
+      for(var gr133=0;gr133<46;gr133++){
+        var gx133=Math.random()*512, gw133=3+Math.random()*9, gh133=40+Math.random()*150;
+        var grd133=g.createLinearGradient(0,0,0,gh133);
+        grd133.addColorStop(0,'rgba(96,84,66,0.20)'); grd133.addColorStop(1,'rgba(96,84,66,0)');
+        g.save(); g.translate(gx133,Math.random()*300); g.fillStyle=grd133; g.fillRect(0,0,gw133,gh133); g.restore();
+      }
+      for(var sh133=0;sh133<4;sh133++){
+        var sy133=sh133*128;
+        var sgr133=g.createLinearGradient(0,sy133,0,sy133+128);
+        sgr133.addColorStop(0,'rgba(70,58,44,0.16)'); sgr133.addColorStop(0.25,'rgba(70,58,44,0)');
+        sgr133.addColorStop(1,'rgba(70,58,44,0.10)');
+        g.fillStyle=sgr133; g.fillRect(0,sy133,512,128);
+      }
+      /* 1階店舗帯：暗いガラス＋庇の帯（タイル下段） */
+      g.fillStyle='#232a30'; g.fillRect(0,448,512,64);
+      for(var st133=0;st133<4;st133++){
+        var sx133=st133*128;
+        var stg133=g.createLinearGradient(sx133,452,sx133+128,512);
+        stg133.addColorStop(0,'#5d7d94'); stg133.addColorStop(0.5,'#2c3e4c'); stg133.addColorStop(1,'#1a242e');
+        g.fillStyle=stg133; g.fillRect(sx133+8,456,112,52);
+        g.fillStyle='rgba(255,255,255,0.28)'; g.fillRect(sx133+8,456,112,7);
+        g.fillStyle='#8a4a3a'; g.fillRect(sx133+4,444,120,9); /* 庇 */
+      }
       var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
       if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace;
       return t; }
     var facade122=facadeTex122();
     var cityPal122=[0xf3ead8,0xeed9b8,0xe8c9a8,0xe6b8a2,0xdfa08e,0xf0e2c8,0xdcc7a8,0xe9d3c0];
-    var cityMats122=cityPal122.map(function(col){ return new THREE.MeshStandardMaterial({map:facade122,color:col,roughness:0.9}); });
+    var cityMats122=cityPal122.map(function(col){ return new THREE.MeshStandardMaterial({map:facade122,color:col,roughness:0.9,envMapIntensity:0}); }); /* [v133] 建物は環境反射なし */
     var roofPal122=[0xb5654a,0x9c6b52,0x8a8d90];
     var roofMats122=roofPal122.map(function(col){ return new THREE.MeshStandardMaterial({color:col,roughness:0.95}); });
     var CS=lmAt(0.328,-1,34); /* カジノ広場の複合施設（実測 97x28m） */
@@ -7566,6 +7590,27 @@ function buildLandmarks(theme){
         crown130.scale.y=0.78;
         crown130.position.set(pA130.x,pA130.y+5.9,pA130.z); crown130.castShadow=true; G.add(crown130);
       }
+    }
+    /* [v133] バルコニー柵の3D化（試作v2）：象徴建物の正面に太めの柵スラブを段状に付ける */
+    {
+      var railM133=new THREE.MeshStandardMaterial({color:0x4a4d52,roughness:0.6,metalness:0.4,envMapIntensity:0});
+      var slabM133=new THREE.MeshStandardMaterial({color:0xd8cdb2,roughness:0.9,envMapIntensity:0});
+      [[0.318,1,30,58,19],[0.402,1,26,64,24],[0.330,-1,30,52,16]].forEach(function(cfg){
+        var A=lmAt(cfg[0],cfg[1],cfg[2]);
+        var gy=groundHeightAt(A.x,A.z); if(Math.abs(A.y-gy)>6) gy=A.y-1.5;
+        var front=cfg[1]>0?-13.2:13.2;
+        for(var fl=0;fl<Math.floor(cfg[4]/3.4);fl++){
+          var y=gy+3.2+fl*3.4;
+          var slab=new THREE.Mesh(new THREE.BoxGeometry(cfg[3]*0.94,0.35,1.7),slabM133);
+          slab.name='balconySlab133';
+          var o1=new THREE.Vector3(0,0,front).applyAxisAngle(new THREE.Vector3(0,1,0),A.h);
+          slab.position.set(A.x+o1.x,y,A.z+o1.z); slab.rotation.y=A.h; G.add(slab);
+          var rail=new THREE.Mesh(new THREE.BoxGeometry(cfg[3]*0.94,1.05,0.22),railM133);
+          rail.name='balconyRail133';
+          var o2=new THREE.Vector3(0,0,front+(cfg[1]>0?-0.75:0.75)).applyAxisAngle(new THREE.Vector3(0,1,0),A.h);
+          rail.position.set(A.x+o2.x,y+0.7,A.z+o2.z); rail.rotation.y=A.h; G.add(rail);
+        }
+      });
     }
     /* [v123] プール複合施設（水色のプール＋白い建物）とKスタンド、ヤシ並木、ラスカスの建物 */
     {
@@ -12184,7 +12229,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v132'; /* [v95] */
+var GAME_VERSION='v133'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
