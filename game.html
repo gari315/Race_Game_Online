@@ -6049,6 +6049,15 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
       for(var r3=0;r3<rows;r3++){ var smx=0, smz=0, wts=[1,2,3,2,1];
         for(var kw=-2;kw<=2;kw++){ var ri=((r3+kw)%rows+rows)%rows, wgt=wts[kw+2]; smx+=ox[ri]*wgt; smz+=oz[ri]*wgt; }
         bx[r3]=smx/9; bz[r3]=smz/9; } }
+    /* [v135] 平滑化で内側に切り込んだフェンス点を、路面端の外へ押し戻す */
+    for(var r6=0;r6<rows;r6++){ var i6=(r6*step)%SAMPLES, p6=pts[i6], n6=SN[i6];
+      var lat6=(bx[r6]-p6.x)*n6.x+(bz[r6]-p6.z)*n6.z;
+      var minLat6=sd*(halfAtIdx(i6)+0.55);
+      if(sd>0 ? lat6<minLat6 : lat6>minLat6){ var d6=minLat6-lat6; bx[r6]+=n6.x*d6; bz[r6]+=n6.z*d6; }
+      var need6=halfAtIdx(i6)+0.4, e6=1e9;
+      for(var k6=-30;k6<=30;k6+=3){ var q6=pts[((i6+k6)%SAMPLES+SAMPLES)%SAMPLES];
+        var dd6=Math.hypot(bx[r6]-q6.x,bz[r6]-q6.z); if(dd6<e6)e6=dd6; }
+      if(e6<need6){ var d62=(need6-e6+0.4)*sd; bx[r6]+=n6.x*d62; bz[r6]+=n6.z*d62; } /* [v135] 曲率で弦が内側に入る分も押し出す */ }
     /* [v55] 平滑化後のフェンス点が他区間の路面の上に来る行は沈める */
     var buryRow=[];
     for(var r5=0;r5<rows;r5++){ var i5=(r5*step)%SAMPLES, p5=pts[i5], ti5=tangentAt(i5), b5=false;
@@ -6057,9 +6066,9 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
           var arr5=_gHash[a5+':'+c5]; if(!arr5) continue;
           for(var j5=0;j5<arr5.length;j5++){ var jj5=arr5[j5];
             var dd5=Math.abs(jj5-i5); if(dd5>SAMPLES/2)dd5=SAMPLES-dd5;
-            if(dd5<=25){ var tj5=tangentAt(jj5); if(ti5.x*tj5.x+ti5.z*tj5.z>0.5) continue; }
+            if(dd5<=8) continue; /* [v135] 近傍の同区間だけ除外。折り返しの他レッグは沈める */
             var op5=pts[jj5], dx5=op5.x-bx[r5], dz5=op5.z-bz[r5];
-            if(dx5*dx5+dz5*dz5<32.5 && Math.abs(op5.y-p5.y)<3){ b5=true; break; }
+            var _hb135=halfAtIdx(jj5)+1.0; if(dx5*dx5+dz5*dz5<_hb135*_hb135 && Math.abs(op5.y-p5.y)<3){ b5=true; break; } /* [v135] */
           }
         }
       }
@@ -6115,7 +6124,7 @@ function buildGuardFence(){ /* [v88] フェンス描画を作り替え：v85の�
       if(code==='A'){ wallBase(tA,tB); capStrip(tA,tB); meshStripM(tA,tB,1.04,4.3,mMat97,0); }
       else if(code==='B'){ rails(tA,tB); meshStripM(tA,tB,0.86,3.5,mMat97,0); } /* [v97] 金網の高さ 3.3→3.5（実物の標準高） */
       else if(code==='C'){ rails(tA,tB); }
-      else if(code==='D'){ wallBase(tA,tB); capStrip(tA,tB); }
+      else if(code==='D'){ wallBase(tA,tB); capStrip(tA,tB); if(courseIdx===2) meshStripM(tA,tB,1.04,3.2,mMat97,0.35); } /* [v135] モナコは金網付き */
       else if(code==='E'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+0.92; },tireMat97,false,true,'tire'); } /* [v99] タイヤ質感とUVは全コース共通 */
       else if(code==='F'){ stripRows(tA,tB,groundY,function(fr,i,vx,vz,p){ return p.y+1.0; },tecMat,false,false,'tecpro'); }
       else if(code==='P'){ wallBase(tA,tB); capStrip(tA,tB); } /* [v97] ピットウォール */
@@ -7679,6 +7688,37 @@ function buildLandmarks(theme){
       }
       cityGeo122.forEach(function(st,i){ mergedMesh122(st,cityMats122[i],'cityMesh134'); });
       roofGeo122.forEach(function(st,i){ mergedMesh122(st,roofMats122[i],'roofMesh134'); });
+    }
+    /* [v135] モナコ全要素の作り直し（調べ直しに基づく）。
+       実物はグラベルもランオフも無く、三重Armco＋キャッチフェンスが路肩に密着。
+       逃げ場はサント・デボートとシケインのエスケープロードのみ。
+       路肩は舗装エプロン、港沿いは街路灯と旗で市街地らしくする */
+    {
+      var escMat135=new THREE.MeshStandardMaterial({color:0x555a60,roughness:0.95,envMapIntensity:0.6});
+      [[0.078,1,14,34,13],[0.552,1,13,30,12]].forEach(function(cfg){
+        var A=lmAt(cfg[0],cfg[1],cfg[2]);
+        var esc=new THREE.Mesh(new THREE.BoxGeometry(cfg[3],0.18,cfg[4]),escMat135);
+        esc.name='escapeRoad135'; esc.position.set(A.x,A.y+0.02,A.z); esc.rotation.y=A.h;
+        esc.receiveShadow=true; G.add(esc);
+      });
+      var lampMat135=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.6,metalness:0.4});
+      var lampHead135=new THREE.MeshStandardMaterial({color:0xfff2cc,emissive:0x554411,roughness:0.4});
+      for(var lf=0.55;lf<0.95;lf+=0.035){
+        var LA=lmAt(lf,-1,11.5);
+        var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.12,7,6),lampMat135);
+        pole.name='streetLamp135'; pole.position.set(LA.x,LA.y+3.5,LA.z); G.add(pole);
+        var head=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.18,0.4),lampHead135);
+        head.position.set(LA.x,LA.y+7.05,LA.z); head.rotation.y=LA.h; G.add(head);
+      }
+      var flagCols135=[0xc8102e,0xffffff,0x0055a4,0xf2c500,0x009444];
+      for(var ff=0;ff<10;ff++){
+        var FA=lmAt(0.312+ff*0.004,1,17);
+        var fpole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,8,5),lampMat135);
+        fpole.name='casinoFlag135'; fpole.position.set(FA.x,FA.y+4,FA.z); G.add(fpole);
+        var flag=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.05,0.04),
+          new THREE.MeshStandardMaterial({color:flagCols135[ff%5],roughness:0.9,side:THREE.DoubleSide}));
+        flag.position.set(FA.x,FA.y+7.3,FA.z); flag.rotation.y=FA.h; G.add(flag);
+      }
     }
     /* [v123] プール複合施設（水色のプール＋白い建物）とKスタンド、ヤシ並木、ラスカスの建物 */
     {
@@ -12297,7 +12337,7 @@ applyAutoAccel();
 /* ============================== [v56] 設定画面 ==============================
    個人設定（タイヤ／操作方法／カメラ／近接マップ範囲／AUTOアクセル初期設定／音量）をここに集約。
    タイトル・ポーズ・オンライン（メニュー／ロビー）の各ボタンから開ける。バージョンもここに表示する */
-var GAME_VERSION='v134'; /* [v95] */
+var GAME_VERSION='v135'; /* [v95] */
 function openSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.remove('hidden'); }
 function closeSettings(){ var sc=document.getElementById('settingsCard'); if(sc) sc.classList.add('hidden'); }
 ['btnSettings','btnPauseSettings','btnNetSettings','btnLobbySettings'].forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener('click',function(){ initAudio(); openSettings(); }); });
